@@ -1,4 +1,4 @@
-// Chargé par components/LegacyApp.tsx (après le rendu de la page)
+// Chargé par src/components/LegacyApp.tsx (après le rendu de la page)
 const auDemarrage = (f) => (document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", f) : f());
 // =====================================================================
 //  SAYDALITI — Outils communs (app client + espace pharmacien)

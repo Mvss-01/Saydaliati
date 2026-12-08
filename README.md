@@ -45,18 +45,19 @@ Pour les mises à jour en direct, activez Realtime pour `public.pharmacies` et `
 ## Pages
 | Route | Fichier | Rôle |
 |---|---|---|
-| `/` | `app/(site)/page.tsx` | Landing page (React + Tailwind) : services, étapes, espace pharmacien, FAQ, contact |
-| `/compte` | `app/(site)/compte/page.tsx` + `components/CompteForm.tsx` | Compte patient obligatoire : inscription / connexion |
-| `/app` | `app/(espace)/app/page.tsx` | App patient : recherche, carte, rayon, réservation + QR, avis, photo IA |
-| `/pharmacien` | `app/(espace)/pharmacien/page.tsx` | Espace pharmacien : inscription, stock, import CSV, scan QR, statistiques, profil |
+| `/` | `src/app/(site)/page.tsx` | Landing page (React + Tailwind) : services, étapes, espace pharmacien, FAQ, contact |
+| `/compte` | `src/app/(site)/compte/page.tsx` + `src/components/CompteForm.tsx` | Compte patient obligatoire : inscription / connexion |
+| `/app` | `src/app/(espace)/app/page.tsx` | App patient : recherche, carte, rayon, réservation + QR, avis, photo IA |
+| `/pharmacien` | `src/app/(espace)/pharmacien/page.tsx` | Espace pharmacien : inscription, stock, import CSV, scan QR, statistiques, profil |
 
 ## Organisation
-- `app/(site)/` : pages en **Tailwind** (`globals.css` contient les couleurs Saydaliti : `bg-brand`, `text-navy`, `bg-brand-soft`…).
-- `app/(espace)/` : les deux écrans « app » gardent leur CSS d'origine (`legacy.css`), sans Tailwind, pour un rendu identique.
-  - `components/LegacyApp.tsx` affiche leur structure (`lib/markup.ts`) puis charge leurs scripts depuis `public/legacy/` (`commun.js`, `app.js`, `pharmacien.js`, `agent.js`).
+- Le code de l'application se trouve dans `src/`; `public/` et les fichiers de configuration restent à la racine.
+- `src/app/(site)/` : pages en **Tailwind** (`globals.css` contient les couleurs Saydaliti : `bg-brand`, `text-navy`, `bg-brand-soft`…).
+- `src/app/(espace)/` : les deux écrans « app » gardent leur CSS d'origine (`legacy.css`), sans Tailwind, pour un rendu identique.
+  - `src/components/LegacyApp.tsx` affiche leur structure (`src/lib/markup.ts`) puis charge leurs scripts depuis `public/legacy/` (`commun.js`, `app.js`, `pharmacien.js`, `agent.js`).
   - On y arrive toujours par un lien classique `<a href>` (chargement complet), car ces scripts déclarent des variables globales.
-- `lib/db.js` : **la seule couche de données**. Le catalogue et les pharmacies utilisent Supabase; les fonctions sans table fournie utilisent `localStorage`.
-- `lib/seed.js` : données de démonstration pour les fonctions qui ne sont pas encore reliées à une table.
+- `src/lib/db.js` : **la seule couche de données**. Le catalogue et les pharmacies utilisent Supabase; les fonctions sans table fournie utilisent `localStorage`.
+- `src/lib/seed.js` : données de démonstration pour les fonctions qui ne sont pas encore reliées à une table.
 - `public/legacy/agent.js` : **à compléter** avec votre agent IA qui reconnaît un médicament sur une photo (`AGENT_BRANCHE = true`).
 
 > ⚠️ Ne mettez jamais de clé d'API dans le code du navigateur. Avec Supabase, seule la clé publique `anon` va dans le navigateur, et les règles RLS protègent les données.
