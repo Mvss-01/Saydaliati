@@ -6,6 +6,7 @@ import { CheckCircle2, FlaskConical, Mail, X } from "lucide-react";
 import { DB } from "@/lib/db";
 import { SEED_MOT_DE_PASSE } from "@/lib/seed";
 import { BTN } from "@/components/landing/styles";
+import { Logo } from "@/components/landing/Visuels";
 
 const TEL_DZ = /^(?:\+213|00213|0)(?:[567]\d{8}|[2-4]\d{7})$/;
 const WILAYAS = [
@@ -127,6 +128,9 @@ export default function CompteForm() {
 
   return (
     <div className="w-full max-w-[460px]">
+      <div className="mb-5 lg:hidden">
+        <Logo />
+      </div>
       {vue === "login" ? (
         <section key="login">
           <h1 className="mb-1.5 text-[28px] font-extrabold tracking-[-0.03em]">Connexion</h1>
@@ -139,18 +143,6 @@ export default function CompteForm() {
               {envoi ? "Connexion…" : "Se connecter"}
             </button>
           </form>
-          {SUPABASE_CONFIGURE ? (
-            <p className="mt-3.5 rounded-xl bg-brand-soft px-3.5 py-3 text-[13.5px] text-muted">
-              Les réservations nécessitent un compte patient Supabase. Le compte de démo local ne peut pas créer de réservations.
-            </p>
-          ) : (
-            <div className="mt-3.5 flex items-center justify-between gap-2.5 rounded-xl bg-brand-soft px-3.5 py-3 text-[13.5px]">
-              <span className="inline-flex items-center gap-1.5"><FlaskConical size={15} aria-hidden="true" /> Compte de démo : <strong>patient@saydaliti.test</strong></span>
-              <button type="button" className={`${BTN.light} px-3! py-2!`} onClick={() => setDemo({ email: "patient@saydaliti.test", mdp: SEED_MOT_DE_PASSE })}>
-                Remplir
-              </button>
-            </div>
-          )}
           <p className="mt-[18px] text-center text-[14.5px] text-muted">
             Pas encore de compte ? <button type="button" className={lien} onClick={() => changerVue("signup")}>Créer un compte</button>
           </p>
