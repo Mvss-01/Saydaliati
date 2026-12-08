@@ -3,6 +3,7 @@
 // Parties interactives de la landing page (côté navigateur)
 import { useEffect, useState, type FormEvent } from "react";
 import { ArrowRight, Hospital, UserRound } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { DB } from "@/lib/db";
 import { BTN } from "./styles";
 
@@ -19,19 +20,20 @@ function usePatient() {
 // ---- Barre de navigation (ombre au défilement + bouton « Mon espace »)
 export function NavActions() {
   const patient = usePatient();
+  const t = useTranslations("landing");
   if (patient)
     return (
       <a className={BTN.primary} href="/app">
-        <span className="inline-flex items-center gap-1.5"><UserRound size={16} aria-hidden="true" /> Mon espace ({patient.nom.split(" ")[0]})</span>
+        <span className="inline-flex items-center gap-1.5"><UserRound size={16} aria-hidden="true" /> {t("mySpace")} ({patient.nom.split(" ")[0]})</span>
       </a>
     );
   return (
     <>
       <a className={`${BTN.light} max-sm:hidden`} href="/compte">
-        Se connecter
+        {t("login")}
       </a>
       <a className={`${BTN.primary} max-sm:px-3.5 max-sm:py-2.5`} href="/compte?mode=inscription">
-        Créer un compte
+        {t("signup")}
       </a>
     </>
   );
@@ -57,6 +59,7 @@ export function NavOmbre({ children }: { children: React.ReactNode }) {
 
 // ---- Carte « Rejoindre Saydaliti » : patient / pharmacien
 export function JoinCard() {
+  const t = useTranslations("landing.join");
   const [publicCible, setPublic] = useState<"patient" | "pharmacien">("patient");
   const patient = usePatient();
   const onglet = (k: "patient" | "pharmacien", label: React.ReactNode) => (
@@ -73,30 +76,30 @@ export function JoinCard() {
   );
   return (
     <div className="mx-auto w-full max-w-[470px] rounded-[22px] border border-line bg-white p-6 shadow-[0_18px_40px_-22px_rgba(13,34,51,.28)]">
-      <h3 className="mb-3.5 text-center text-[17px] font-bold">Rejoindre Saydaliti</h3>
+      <h3 className="mb-3.5 text-center text-[17px] font-bold">{t("title")}</h3>
       <div role="tablist" className="mb-4 grid grid-cols-2 gap-1.5 rounded-2xl bg-page p-1.5">
-        {onglet("patient", <span className="inline-flex items-center gap-1.5"><UserRound size={16} aria-hidden="true" /> Patient</span>)}
-        {onglet("pharmacien", <span className="inline-flex items-center gap-1.5"><Hospital size={16} aria-hidden="true" /> Pharmacien</span>)}
+        {onglet("patient", <span className="inline-flex items-center gap-1.5"><UserRound size={16} aria-hidden="true" /> {t("patient")}</span>)}
+        {onglet("pharmacien", <span className="inline-flex items-center gap-1.5"><Hospital size={16} aria-hidden="true" /> {t("pharmacist")}</span>)}
       </div>
       {publicCible === "patient" ? (
         patient ? (
           <>
-            <p className="mb-4 text-center text-[14.5px] text-muted">Bon retour ! Cherchez un médicament ou retrouvez vos QR codes.</p>
+            <p className="mb-4 text-center text-[14.5px] text-muted">{t("welcome")}</p>
             <a className={`${BTN.primary} ${BTN.big} w-full`} href="/app">
-              <span className="inline-flex items-center gap-1.5">Ouvrir mon espace patient <ArrowRight size={16} aria-hidden="true" /></span>
+              <span className="inline-flex items-center gap-1.5">{t("openPatient")} <ArrowRight size={16} aria-hidden="true" /></span>
             </a>
           </>
         ) : (
           <>
             <p className="mb-4 text-center text-[14.5px] text-muted">
-              Trouvez et réservez votre médicament dans la pharmacie la plus proche. Compte gratuit.
+              {t("patientDescription")}
             </p>
             <div className="grid gap-2.5">
               <a className={`${BTN.primary} ${BTN.big}`} href="/compte?mode=inscription">
-                Créer mon compte patient
+                {t("createPatient")}
               </a>
               <a className={`${BTN.outline} ${BTN.big}`} href="/compte">
-                J&apos;ai déjà un compte
+                {t("alreadyAccount")}
               </a>
             </div>
           </>
@@ -104,14 +107,14 @@ export function JoinCard() {
       ) : (
         <>
           <p className="mb-4 text-center text-[14.5px] text-muted">
-            Publiez votre stock, recevez des réservations et scannez les QR codes au comptoir.
+            {t("pharmacistDescription")}
           </p>
           <div className="grid gap-2.5">
             <a className={`${BTN.navy} ${BTN.big}`} href="/pharmacien?mode=inscription">
-              Inscrire ma pharmacie
+              {t("joinPharmacy")}
             </a>
             <a className={`${BTN.outline} ${BTN.big}`} href="/pharmacien">
-              Connexion pharmacien
+              {t("pharmacistLogin")}
             </a>
           </div>
         </>
@@ -135,6 +138,7 @@ export function Reveal() {
 
 // ---- Formulaire de contact (version de test : rien n'est envoyé)
 export function ContactForm() {
+  const t = useTranslations("landing.contactForm");
   const [erreurs, setErreurs] = useState<Record<string, boolean>>({});
   const [merci, setMerci] = useState(false);
   const envoyer = (e: FormEvent<HTMLFormElement>) => {
@@ -160,33 +164,33 @@ export function ContactForm() {
     <form onSubmit={envoyer} noValidate className="reveal grid gap-3.5 rounded-[22px] border border-line bg-white p-7">
       <div className="grid gap-3.5 sm:grid-cols-2">
         <div>
-          <label htmlFor="c-nom" className="mb-1.5 block text-[13.5px] font-semibold">Nom</label>
+          <label htmlFor="c-nom" className="mb-1.5 block text-[13.5px] font-semibold">{t("name")}</label>
           <input id="c-nom" name="nom" autoComplete="name" onInput={efface("nom")} className={`${champ} ${bord("nom")}`} />
-          {erreurs.nom && <p className="mt-1 text-[12.5px] text-red-600">Entrez votre nom.</p>}
+          {erreurs.nom && <p className="mt-1 text-[12.5px] text-red-600">{t("nameError")}</p>}
         </div>
         <div>
-          <label htmlFor="c-email" className="mb-1.5 block text-[13.5px] font-semibold">E-mail</label>
+          <label htmlFor="c-email" className="mb-1.5 block text-[13.5px] font-semibold">{t("email")}</label>
           <input id="c-email" name="email" type="email" autoComplete="email" onInput={efface("email")} className={`${champ} ${bord("email")}`} />
-          {erreurs.email && <p className="mt-1 text-[12.5px] text-red-600">E-mail invalide.</p>}
+          {erreurs.email && <p className="mt-1 text-[12.5px] text-red-600">{t("emailError")}</p>}
         </div>
       </div>
       <div>
-        <label htmlFor="c-objet" className="mb-1.5 block text-[13.5px] font-semibold">Vous êtes</label>
+        <label htmlFor="c-objet" className="mb-1.5 block text-[13.5px] font-semibold">{t("role")}</label>
         <select id="c-objet" name="objet" className={`${champ} border-line`}>
-          <option>Patient</option>
-          <option>Pharmacien</option>
-          <option>Autre</option>
+          <option>{t("patient")}</option>
+          <option>{t("pharmacist")}</option>
+          <option>{t("other")}</option>
         </select>
       </div>
       <div>
-        <label htmlFor="c-msg" className="mb-1.5 block text-[13.5px] font-semibold">Message</label>
+        <label htmlFor="c-msg" className="mb-1.5 block text-[13.5px] font-semibold">{t("message")}</label>
         <textarea id="c-msg" name="msg" rows={4} onInput={efface("msg")} className={`${champ} ${bord("msg")}`} />
-        {erreurs.msg && <p className="mt-1 text-[12.5px] text-red-600">Écrivez votre message (10 caractères minimum).</p>}
+        {erreurs.msg && <p className="mt-1 text-[12.5px] text-red-600">{t("messageError")}</p>}
       </div>
-      <button type="submit" className={`${BTN.primary} w-full`}>Envoyer le message</button>
+      <button type="submit" className={`${BTN.primary} w-full`}>{t("send")}</button>
       {merci && (
         <div className="fixed bottom-6 left-1/2 z-[100] -translate-x-1/2 rounded-xl bg-navy px-4 py-3 text-sm font-semibold text-white shadow-lg">
-          Merci ! (version de test : le message n&apos;est pas encore envoyé)
+          {t("thanks")}
         </div>
       )}
     </form>

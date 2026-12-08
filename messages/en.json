@@ -1,0 +1,158 @@
+{
+  "metadata": {
+    "title": "Saydaliti — The right medicine, at the right pharmacy",
+    "description": "Find a nearby on-duty pharmacy with your medicine in stock and reserve it with a QR code using Saydaliti."
+  },
+  "landing": {
+    "slogan": "Your health, just around the corner.",
+    "topPharmacist": "Are you a pharmacist?",
+    "navigation": { "services": "Services", "how": "How it works", "pharmacists": "Pharmacists", "faq": "FAQ", "contact": "Contact" },
+    "languageLabel": "Choose language",
+    "languageError": "Could not save your language choice. Please try again.",
+    "login": "Log in",
+    "signup": "Create an account",
+    "mySpace": "My account",
+    "hero": {
+      "titleStart": "Your medicine,",
+      "titleEnd": "at the nearest pharmacy",
+      "subtitle": "Saydaliti shows you which on-duty pharmacies have your medicine in stock and sets it aside for you with a QR code.",
+      "chips": ["Search", "On-duty pharmacies", "Box photo", "Alternatives", "QR reservation", "Patient reviews"],
+      "videoLink": "See how it works in 4 steps"
+    },
+    "join": {
+      "title": "Join Saydaliti",
+      "patient": "Patient",
+      "pharmacist": "Pharmacist",
+      "welcome": "Welcome back! Search for medicine or find your QR codes.",
+      "openPatient": "Open my patient account",
+      "patientDescription": "Find and reserve your medicine at the nearest pharmacy. Free account.",
+      "createPatient": "Create my patient account",
+      "alreadyAccount": "I already have an account",
+      "pharmacistDescription": "Publish your stock, receive reservations and scan QR codes at the counter.",
+      "joinPharmacy": "Register my pharmacy",
+      "pharmacistLogin": "Pharmacist login"
+    },
+    "reservation": {
+      "title": "My reservation",
+      "ready": "Ready for pickup",
+      "pharmacy": "Ibn Sina Pharmacy",
+      "distance": "380 m",
+      "medicine": "Augmentin 1 g – 1 box",
+      "pickup": "Pick up by 9:00 PM",
+      "qrLabel": "Reservation QR code SAY-7KD2QM"
+    },
+    "map": {
+      "search": "Augmentin 1 g…",
+      "openNow": "Open now",
+      "available": "Available",
+      "limited": "Limited stock",
+      "out": "Out of stock",
+      "youAreHere": "You are here",
+      "mapLabel": "Map of nearby pharmacies with availability",
+      "pharmacies": [
+        { "name": "El Amal Pharmacy", "status": "available", "distance": "420 m", "lat": 36.7552, "lng": 3.0601 },
+        { "name": "Central On-duty Pharmacy", "status": "limited", "distance": "680 m", "lat": 36.7519, "lng": 3.0568 },
+        { "name": "Errahma Pharmacy", "status": "out", "distance": "950 m", "lat": 36.7566, "lng": 3.0537 }
+      ],
+      "attributionOpenStreetMap": "© OpenStreetMap contributors",
+      "attributionCarto": "© OpenStreetMap · © CARTO"
+    },
+    "sections": {
+      "servicesTag": "Our services",
+      "servicesTitle": "One platform for patients and pharmacies",
+      "servicesSubtitle": "No more pharmacy visits at night: know where to find your medicine before heading out.",
+      "roles": [
+        { "title": "For patients", "description": "Search, compare distances, reserve and pick up with a QR code. Free." },
+        { "title": "For pharmacists", "description": "Publish your stock, receive reservations and see demand in your neighbourhood." }
+      ],
+      "reservationTag": "Reservation",
+      "reservationTitle": "Reserve, then show your QR code",
+      "reservationDescription": "The pharmacy sets your medicine aside for 2 hours. The pharmacist scans your code at the counter—no waiting.",
+      "services": [
+        { "title": "On-duty pharmacies", "description": "Pharmacies open tonight, with up-to-date hours and real distances." },
+        { "title": "Medicine availability", "description": "Check nearby pharmacies and availability, then reserve your medicine." },
+        { "title": "Alternatives", "description": "Out of stock? Saydaliti finds nearby medicines with the same active ingredient." },
+        { "title": "Box photo", "description": "Take a photo of the box or prescription and our AI agent will find the medicine." }
+      ],
+      "howTag": "How it works",
+      "howTitle": "4 steps, less than a minute",
+      "steps": [
+        { "title": "Create your account", "description": "Name, phone number and province. Your reservations follow you across devices." },
+        { "title": "Search for medicine", "description": "Search by name, active ingredient or photo. Enable location (1–50 km radius)." },
+        { "title": "Reserve", "description": "Choose the nearest pharmacy with stock. They will prepare your order." },
+        { "title": "Pick up with your QR", "description": "We will notify you when it is ready. Show your QR code at the counter and rate the pharmacy." }
+      ],
+      "pharmacistTag": "Pharmacist portal",
+      "pharmacistTitle": "Why register your pharmacy?",
+      "pharmacistDescription": "Patients arrive knowing you have their medicine, with simple tools to manage your pharmacy.",
+      "advantages": [
+        { "title": "Stock in one click", "description": "Import a CSV from your management software—no re-entering everything." },
+        { "title": "Reservations + QR scan", "description": "Prepare, scan at the counter, done. No more orders lost over the phone." },
+        { "title": "Missed requests", "description": "See what nearby patients are searching for that you do not yet have." },
+        { "title": "Profile and reviews", "description": "Hours, services, WhatsApp, daily notices and verified patient reviews." }
+      ],
+      "pharmacySignup": "Register my pharmacy",
+      "haveAccount": "I already have an account",
+      "reviewTitle": "Picked up medicine with Saydaliti?",
+      "reviewDescription": "Rate the pharmacy in “My reservations”—your review helps other patients.",
+      "giveReview": "Leave a review",
+      "faqTag": "Frequently asked questions",
+      "faqTitle": "Answers to the most common questions",
+      "faq": [
+        { "question": "Why do I need to create an account?", "answer": "To access your reservations and QR codes on all your devices, get notified when your order is ready, and let the pharmacy contact you. The account is free." },
+        { "question": "Is Saydaliti free for patients?", "answer": "Yes. Searching, reserving and using the QR code are free. You pay the usual price for your medicine directly at the pharmacy." },
+        { "question": "Is the stock information reliable?", "answer": "Pharmacies provide availability and update it regularly. We recommend reserving to confirm the medicine is available." },
+        { "question": "What if my medicine is out of stock everywhere?", "answer": "Saydaliti suggests nearby alternatives with the same active ingredient. Always ask a pharmacist or doctor before switching medicines." },
+        { "question": "Is my location stored?", "answer": "No. It is used to calculate distances on your device. For pharmacy statistics, only an anonymous, approximate location (about 1 km) is kept with the medicine searched." },
+        { "question": "How do I register my pharmacy?", "answer": "Click “Register my pharmacy”, enter your licence number and address, and place the pharmacy on the map. You can then import your stock from a CSV." }
+      ],
+      "contactTag": "Contact",
+      "contactTitle": "Have a question? Get in touch",
+      "contactProject": "Saydaliti صيدليتي",
+      "contactDescription": "Our team is here to make access to medicines easier.",
+      "email": "Email",
+      "area": "Service area",
+      "country": "Algeria",
+      "hours": "On-duty pharmacies",
+      "hoursValue": "Search 24/7"
+    },
+    "contactForm": {
+      "name": "Name",
+      "email": "Email",
+      "role": "You are",
+      "patient": "Patient",
+      "pharmacist": "Pharmacist",
+      "other": "Other",
+      "message": "Message",
+      "send": "Send message",
+      "nameError": "Enter your name.",
+      "emailError": "Invalid email address.",
+      "messageError": "Write a message (at least 10 characters).",
+      "thanks": "To get in touch, email us at contact@saydaliti.app."
+    },
+    "stats": {
+      "error": "Statistics are temporarily unavailable.",
+      "pharmacies": "active pharmacies",
+      "medicines": "medicines in the catalogue",
+      "cities": "towns covered",
+      "alwaysOpenValue": "24/7",
+      "alwaysOpen": "on-duty pharmacy search"
+    },
+    "footer": {
+      "tagline": "The right medicine, at the right pharmacy, right now.",
+      "warning": "Saydaliti does not replace advice from a doctor or pharmacist. In an emergency, call 14 (SAMU).",
+      "quickLinks": "Quick links",
+      "spaces": "Portals",
+      "social": "Stay connected",
+      "patientSignup": "Create a patient account",
+      "patientLogin": "Patient login",
+      "pharmacySignup": "Register my pharmacy",
+      "pharmacistLogin": "Pharmacist login",
+      "email": "contact@saydaliti.app",
+      "legal": "Legal notice",
+      "privacy": "Privacy",
+      "terms": "Terms of use",
+      "copyright": "All rights reserved."
+    }
+  }
+}

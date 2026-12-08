@@ -1,13 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import { DB } from "@/lib/db";
 
 type Stats = { pharmacies: number; medicaments: number; villes: number };
 
 export default function DatabaseStats() {
+  const t = useTranslations("landing.stats");
   const [stats, setStats] = useState<Stats | null>(null);
-  const [erreur, setErreur] = useState("");
+  const [erreur, setErreur] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -21,8 +23,8 @@ export default function DatabaseStats() {
         });
       })
       .catch((cause: unknown) => {
-        console.error("Chargement des statistiques Supabase impossible.", cause);
-        if (active) setErreur(cause instanceof Error ? cause.message : "Erreur inconnue");
+        console.error("Unable to load landing statistics.", cause);
+        if (active) setErreur(true);
       });
     return () => {
       active = false;
@@ -30,15 +32,15 @@ export default function DatabaseStats() {
   }, []);
 
   const chiffres = [
-    [stats?.pharmacies ?? "—", "pharmacies actives"],
-    [stats?.medicaments ?? "—", "médicaments au catalogue"],
-    [stats?.villes ?? "—", "communes couvertes"],
-    ["24h/24", "recherche des pharmacies de garde"],
+    [stats?.pharmacies ?? "—", t("pharmacies")],
+    [stats?.medicaments ?? "—", t("medicines")],
+    [stats?.villes ?? "—", t("cities")],
+    [t("alwaysOpenValue"), t("alwaysOpen")],
   ];
 
   return (
     <>
-      {erreur && <p role="alert" className="mb-3 text-center text-sm text-red-700">Statistiques indisponibles : {erreur}</p>}
+      {erreur && <p role="alert" className="mb-3 text-center text-sm text-red-700">{t("error")}</p>}
       <div className="reveal mt-9 grid grid-cols-2 gap-4 lg:grid-cols-4">
         {chiffres.map(([n, t]) => (
           <div key={String(t)} className="rounded-[18px] border border-line bg-white p-5 text-center">
