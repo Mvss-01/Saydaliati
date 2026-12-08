@@ -109,19 +109,28 @@ export const DB = (() => {
     return !!(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_PUBLISHABLE_KEY);
   }
 
-  function patientDepuisUtilisateur(user) {
-    const inscription = user.user_metadata?.patient_registration;
+  async function patientDepuisUtilisateur(user) {
+    const metadata = user.user_metadata || {};
+    const inscription = metadata.patient_registration || {};
     const email = user.email?.trim().toLowerCase();
-    if (user.user_metadata?.role !== "patient" || !inscription || !email) return null;
+    if ((metadata.role && metadata.role !== "patient") || !email) return null;
 
     const patient = {
       id: user.id,
-      nom: inscription.nom,
-      tel: inscription.tel,
-      wilaya: inscription.wilaya || "",
+      nom: inscription.nom || metadata.nom || metadata.full_name || metadata.name || email.split("@")[0],
+      tel: inscription.tel || metadata.tel || metadata.phone || "",
+      wilaya: inscription.wilaya || metadata.wilaya || "",
       email,
       date: inscription.date || maintenant(),
     };
+    if (metadata.role !== "patient") {
+      const { data, error } = await getSupabase().auth.updateUser({
+        data: { ...metadata, role: "patient" },
+      });
+      verifierErreur(error);
+      if (!data.user) throw new Error("Le rôle patient n'a pas pu être associé à ce compte.");
+    }
+
     const patients = lire(K.patients, []);
     const index = patients.findIndex((p) => p.id === user.id);
     if (index === -1) patients.push(patient);
@@ -534,32 +543,32 @@ export const DB = (() => {
         throw new Error("Un compte existe déjà avec cet e-mail.");
       }
       if (!data.session) return { confirmationRequired: true };
-      const patient = patientDepuisUtilisateur(data.user);
+      const patient = await patientDepuisUtilisateur(data.user);
       if (!patient) throw new Error("Le profil du patient n'a pas pu être créé.");
       return { confirmationRequired: false, patient };
     },
     async connexionPatient(email, motDePasse) {
       await pret();
       const normalizedEmail = email.trim().toLowerCase();
-      if (normalizedEmail === "patient@saydaliti.test") {
-        const demo = lire(K.comptesPatients, {})[normalizedEmail];
-        if (demo && demo.hash === (await hash(motDePasse))) {
-          if (supabaseConfigure()) {
-            const { error } = await getSupabase().auth.signOut();
-            verifierErreur(error);
-          }
-          localStorage.setItem(K.sessionPatient, demo.patientId);
-          return lire(K.patients, []).find((p) => p.id === demo.patientId);
-        }
+      const demo = normalizedEmail === "patient@saydaliti.test"
+        ? lire(K.comptesPatients, {})[normalizedEmail]
+        : null;
+      const demoCredentials = demo && demo.hash === (await hash(motDePasse));
+      if (demoCredentials && !supabaseConfigure()) {
+        localStorage.setItem(K.sessionPatient, demo.patientId);
+        return lire(K.patients, []).find((p) => p.id === demo.patientId);
       }
 
       const { data, error } = await getSupabase().auth.signInWithPassword({
         email: normalizedEmail,
         password: motDePasse,
       });
+      if (error && demoCredentials) {
+        throw new Error("Ce compte de démonstration est local et ne peut pas créer de réservations. Créez un compte patient ou connectez-vous avec un compte Supabase.");
+      }
       verifierErreur(error);
       if (!data.user) throw new Error("E-mail ou mot de passe incorrect.");
-      const patient = patientDepuisUtilisateur(data.user);
+      const patient = await patientDepuisUtilisateur(data.user);
       if (!patient) {
         await getSupabase().auth.signOut();
         throw new Error("Aucun compte patient n'est associé à cet e-mail.");
@@ -583,6 +592,8 @@ export const DB = (() => {
         const { data, error } = await getSupabase().auth.getSession();
         verifierErreur(error);
         if (data.session) return patientDepuisUtilisateur(data.session.user);
+        localStorage.removeItem(K.sessionPatient);
+        return null;
       }
       const id = localStorage.getItem(K.sessionPatient);
       return id ? lire(K.patients, []).find((p) => p.id === id) || null : null;
@@ -618,8 +629,11 @@ export const DB = (() => {
       const supabase = getSupabase();
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
       verifierErreur(sessionError);
-      if (!sessionData.session || sessionData.session.user.id !== String(patientId)) {
-        throw new Error("Connectez-vous avec un compte patient pour enregistrer une réservation.");
+      if (!sessionData.session) {
+        throw new Error("Cette réservation nécessite un compte patient Supabase. Le compte de démonstration local ne peut pas réserver.");
+      }
+      if (sessionData.session.user.id !== String(patientId)) {
+        throw new Error("Le compte patient actif a changé. Reconnectez-vous puis réessayez.");
       }
 
       const { data: id, error } = await supabase.rpc("create_reservation_order", {

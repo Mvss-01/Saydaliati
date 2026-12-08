@@ -25,6 +25,9 @@ function pageSuivante() {
 
 const CHAMP = "w-full rounded-xl border-[1.5px] bg-page px-3.5 py-3 outline-none transition focus:border-brand focus:bg-white";
 const LABEL = "mb-1.5 block text-[13.5px] font-semibold";
+const SUPABASE_CONFIGURE = Boolean(
+  process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_PUBLISHABLE_KEY,
+);
 
 function Champ({ id, label, err, invalide, efface, ...p }: { id: string; label: string; err?: string; invalide?: boolean; efface?: () => void } & React.InputHTMLAttributes<HTMLInputElement>) {
   return (
@@ -136,12 +139,18 @@ export default function CompteForm() {
               {envoi ? "Connexion…" : "Se connecter"}
             </button>
           </form>
-          <div className="mt-3.5 flex items-center justify-between gap-2.5 rounded-xl bg-brand-soft px-3.5 py-3 text-[13.5px]">
-            <span className="inline-flex items-center gap-1.5"><FlaskConical size={15} aria-hidden="true" /> Compte de démo : <strong>patient@saydaliti.test</strong></span>
-            <button type="button" className={`${BTN.light} px-3! py-2!`} onClick={() => setDemo({ email: "patient@saydaliti.test", mdp: SEED_MOT_DE_PASSE })}>
-              Remplir
-            </button>
-          </div>
+          {SUPABASE_CONFIGURE ? (
+            <p className="mt-3.5 rounded-xl bg-brand-soft px-3.5 py-3 text-[13.5px] text-muted">
+              Les réservations nécessitent un compte patient Supabase. Le compte de démo local ne peut pas créer de réservations.
+            </p>
+          ) : (
+            <div className="mt-3.5 flex items-center justify-between gap-2.5 rounded-xl bg-brand-soft px-3.5 py-3 text-[13.5px]">
+              <span className="inline-flex items-center gap-1.5"><FlaskConical size={15} aria-hidden="true" /> Compte de démo : <strong>patient@saydaliti.test</strong></span>
+              <button type="button" className={`${BTN.light} px-3! py-2!`} onClick={() => setDemo({ email: "patient@saydaliti.test", mdp: SEED_MOT_DE_PASSE })}>
+                Remplir
+              </button>
+            </div>
+          )}
           <p className="mt-[18px] text-center text-[14.5px] text-muted">
             Pas encore de compte ? <button type="button" className={lien} onClick={() => changerVue("signup")}>Créer un compte</button>
           </p>

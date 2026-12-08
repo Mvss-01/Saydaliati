@@ -502,7 +502,6 @@ async function openReservation(p) {
 
   $("#resa-form").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const f = e.target;
     $("#resa-submit").disabled = true;
     $("#resa-submit").textContent = "Envoi…";
     try {
