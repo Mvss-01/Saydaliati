@@ -60,10 +60,11 @@ button { font-family: inherit; cursor: pointer; }
 .brand { display: flex; align-items: center; gap: 12px; color: inherit; text-decoration: none; }
 .logo {
   width: 40px; height: 40px; border-radius: 12px;
-  background: linear-gradient(135deg, #10b981, #047857);
+  background: #fff url("/logo.jpg") center / cover no-repeat;
   color: #fff; display: grid; place-items: center;
   box-shadow: 0 6px 16px -6px rgba(5, 122, 85, 0.7);
 }
+.logo svg { display: none; }
 .brand-name { font-weight: 800; font-size: 20px; letter-spacing: -0.02em; }
 .brand-ar { font-weight: 600; color: var(--primary); margin-left: 4px; }
 .brand-tag { font-size: 12.5px; color: var(--muted); }

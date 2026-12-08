@@ -16,7 +16,7 @@ Le catalogue et les pharmacies partagées utilisent Supabase. Configurez ces var
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://<project>.supabase.co
 NEXT_PUBLIC_PUBLISHABLE_KEY=<publishable-or-anon-key>
-GOOGLE_API_KEY=<server-side-gemini-api-key>
+GEMINI_API_KEY=<gemini-api-key>
 ```
 
 Le client lit `public.products` et les pharmacies `public.pharmacies` dont `etat = 'active'` et dont l'emplacement est renseigné. Les colonnes `products.name`, `dci`, `forme` et `requires_ordonnance` alimentent le catalogue. La pharmacie utilise `name`, `wilaya_code`, `commune`, `address`, `localisation` (point GeoJSON), `open_hours`, `close_hours`, `open_days`, `is_de_garde` et `phone`. `open_days` est interprété comme les jours PostgreSQL `0` (dimanche) à `6` (samedi). Les inscriptions et connexions patients et pharmaciens passent par Supabase Auth. Les comptes pharmaciens doivent aussi posséder une pharmacie avec `owner_id = auth.uid()`. Dans Supabase Auth, autorisez les URLs de retour vers `/compte` et `/pharmacien` pour les domaines locaux et de production.
