@@ -1,26 +1,48 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
+/* Couleurs Saydaliti (utilisables en classes : bg-brand, text-navy, …) */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-brand: #0b7a62;
+  --color-brand-dark: #096a55;
+  --color-brand-2: #0e9f6e;
+  --color-brand-soft: #e4f4ee;
+  --color-navy: #0d2233;
+  --color-navy-2: #15324a;
+  --color-page: #f4f7f6;
+  --color-ink: #0f1f1a;
+  --color-muted: #5f726b;
+  --color-line: #e1e9e6;
+  --font-sans: var(--font-jakarta), system-ui, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html { scroll-behavior: smooth; }
+body { background: var(--color-page); color: var(--color-ink); -webkit-font-smoothing: antialiased; }
+
+/* Apparition au défilement */
+.reveal { opacity: 0; transform: translateY(18px); transition: opacity .6s ease, transform .6s ease; }
+.reveal.in { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .reveal { opacity: 1; transform: none; transition: none; }
+  html { scroll-behavior: auto; }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* Vague du pied de page */
+.wave::before {
+  content: ""; position: absolute; left: 0; right: 0; top: -38px; height: 40px; background: inherit;
+  -webkit-mask: radial-gradient(60px 40px at 50% 100%, #000 98%, transparent) 0 0/120px 40px repeat-x;
+          mask: radial-gradient(60px 40px at 50% 100%, #000 98%, transparent) 0 0/120px 40px repeat-x;
 }
+
+/* Petite carte (maquette téléphone) */
+.mini-map {
+  background:
+    linear-gradient(90deg, rgba(11,122,98,.06) 1px, transparent 1px) 0 0/22px 22px,
+    linear-gradient(rgba(11,122,98,.06) 1px, transparent 1px) 0 0/22px 22px,
+    #e6efec;
+}
+.mini-map::before { content: ""; position: absolute; left: -10%; top: 55%; width: 120%; height: 10px; background: #fff; transform: rotate(-12deg); }
+.mini-map::after { content: ""; position: absolute; left: 40%; top: -10%; width: 9px; height: 130%; background: #fff; transform: rotate(18deg); }
+.mini-qr {
+  background: conic-gradient(from 90deg at 50% 50%, #0f1f1a 25%, #fff 0 50%, #0f1f1a 0 75%, #fff 0) 0 0/20px 20px;
+}
+details summary::-webkit-details-marker { display: none; }
