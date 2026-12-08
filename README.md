@@ -7,7 +7,6 @@ Le bon médicament, dans la bonne pharmacie, maintenant. Projet de hackathon san
 npm install
 npm run dev
 ```
-Puis ouvrir http://localhost:3000.
 
 ## Connexion Supabase
 
@@ -39,7 +38,9 @@ create policy "pharmacists can update their pharmacy" on public.pharmacies
   using (owner_id = auth.uid()) with check (owner_id = auth.uid());
 ```
 
-Lorsque la confirmation d'adresse e-mail est activée, les inscriptions patient et pharmacien affichent une confirmation à l'écran et invitent à vérifier l'e-mail puis à se connecter. La connexion d'un patient reconstitue son profil à partir des métadonnées Supabase Auth. Appliquez `supabase/migrations/20261208203000_medicine_availability.sql` puis `supabase/migrations/20261208215000_reservations_orders.sql` dans le SQL Editor Supabase. La seconde migration configure l'accès RLS aux tables `commandes` et `commande_items`, crée la fonction `create_reservation_order` (prix pris du stock, stock réservé atomiquement) et restitue le stock lorsqu'une commande est annulée. Les réservations sont créées avec un compte patient Supabase authentifié; les comptes de démonstration locaux ne peuvent pas créer de commandes. Les comptes pharmaciens mettent à jour le stock de leur pharmacie; le catalogue IA nécessite aussi une clé Gemini côté serveur (`GOOGLE_API_KEY`, ou `GEMINI_API_KEY`). Les avis et recherches restent en données de démonstration. Les informations sans colonne correspondante (quartier, services, WhatsApp et annonces) ne sont conservées que localement.
+Lorsque la confirmation d'adresse e-mail est activée, les inscriptions patient et pharmacien affichent une confirmation à l'écran et invitent à vérifier l'e-mail puis à se connecter. La connexion d'un patient reconstitue son profil à partir des métadonnées Supabase Auth. Appliquez `supabase/migrations/20261208203000_medicine_availability.sql` puis `supabase/migrations/20261208215000_reservations_orders.sql` dans le SQL Editor Supabase. La seconde migration configure l'accès RLS aux tables `commandes` et `commande_items`, crée la fonction `create_reservation_order` (prix pris du stock, stock réservé atomiquement) et restitue le stock lorsqu'une commande est annulée. Les réservations sont créées avec un compte patient Supabase authentifié; les comptes de démonstration locaux ne peuvent pas créer de commandes. Les comptes pharmaciens mettent à jour le stock de leur pharmacie; le catalogue IA nécessite aussi une clé Gemini côté serveur (`GEMINI_API_KEY`). Les avis et recherches restent en données de démonstration. Les informations sans colonne correspondante (quartier, services, WhatsApp et annonces) ne sont conservées que localement.
+
+Si une inscription affiche `Unexpected token '<'`, l'URL configurée renvoie probablement une page HTML au lieu de l'API Supabase. Vérifiez que `NEXT_PUBLIC_SUPABASE_URL` est l'URL API du projet (par exemple `https://<project>.supabase.co`), à la fois dans `.env.local` et dans les variables de l'hébergeur, puis redémarrez ou redéployez l'application.
 
 Pour les mises à jour en direct, activez Realtime pour `public.pharmacies`, `public.products` et `public.commandes`. Les médicaments inconnus importés par CSV restent locaux : leur ajout à `products` devra aussi fournir le champ obligatoire `ppa`.
 
