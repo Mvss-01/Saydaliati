@@ -17,6 +17,7 @@ const state = {
   mesResa: [],
   patient: null, // compte patient connecté
   avis: {}, // { [pharmacieId]: [avis] }
+  availabilityByPharmacy: null,
 };
 
 const resumePh = (id) => resumeAvis(state.avis[id] || []);
@@ -40,16 +41,22 @@ const walkMin = (d) => Math.round(((d * 1.3) / 5) * 60);
 const itineraire = (p) => `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`;
 
 function withInfo(p, med = state.med) {
+  const availability = state.availabilityByPharmacy?.[p.id];
   return {
     ...p,
     dist: state.user ? distanceKm(state.user, [p.lat, p.lng]) : null,
-    status: med ? STOCK[p.id]?.[med.id] || "rupture" : null,
+    status: state.availabilityByPharmacy
+      ? availability ? availability.available ? "dispo" : "rupture" : null
+      : med ? STOCK[p.id]?.[med.id] || "rupture" : null,
   };
 }
 
 // Pharmacies (dans le rayon si la position est connue), rupture en bas, puis distance
 function pharmaciesWithInfo({ gardeOnly = state.gardeOnly, med = state.med, radius = state.radius } = {}) {
   let list = PHARMACIES.map((p) => withInfo(p, med));
+  if (state.availabilityByPharmacy) {
+    list = list.filter((p) => Object.prototype.hasOwnProperty.call(state.availabilityByPharmacy, p.id));
+  }
   if (state.user && !state.sansLimite) list = list.filter((p) => p.dist <= radius);
   if (gardeOnly) list = list.filter((p) => p.garde);
   list.sort((a, b) => {
@@ -98,7 +105,7 @@ function renderMarkers(list) {
   markersLayer.clearLayers();
   for (const p of list) {
     const cls = p.status ? STATUS[p.status].cls : "neutral";
-    const html = `<div class="pin ${cls} ${p.garde ? "night-pin" : ""} ${state.selected === p.id ? "active" : ""}"><span>+</span></div>`;
+    const html = `<div class="pin ${cls} ${state.availabilityByPharmacy ? "availability-pin" : ""} ${p.garde ? "night-pin" : ""} ${state.selected === p.id ? "active" : ""}"><span>+</span></div>`;
     L.marker([p.lat, p.lng], {
       icon: L.divIcon({ className: "", html, iconSize: [34, 34], iconAnchor: [17, 34] }),
       zIndexOffset: state.selected === p.id ? 900 : 0,
@@ -110,7 +117,7 @@ function renderMarkers(list) {
 }
 
 function fitToResults(list = pharmaciesWithInfo()) {
-  const pts = (state.med ? list.filter((p) => p.status !== "rupture") : list).map((p) => [p.lat, p.lng]);
+  const pts = (state.med && !state.availabilityByPharmacy ? list.filter((p) => p.status !== "rupture") : list).map((p) => [p.lat, p.lng]);
   if (state.user) {
     if (!pts.length) return map.flyTo(state.user, 11, { duration: 0.7 });
     pts.push(state.user);
@@ -156,9 +163,8 @@ function render() {
       ? `<li class="empty empty-far">
           <div class="modal-icon">🗺️</div>
           <strong>Aucune pharmacie partenaire à moins de ${MAX_RADIUS} km de vous.</strong><br/>
-          <span class="small">Saydaliti n'est pas encore disponible dans votre zone : les pharmacies de test sont dans le nord de l'Algérie.</span>
+          <span class="small">Aucune pharmacie partenaire n'a encore été ajoutée dans cette zone.</span>
           <div class="modal-actions">
-            <button class="btn" id="test-here">🧪 Créer des pharmacies de test autour de moi</button>
             <button class="btn ghost" id="no-limit">Voir toutes les pharmacies (sans limite de distance)</button>
           </div>
         </li>`
@@ -182,7 +188,6 @@ function render() {
       render();
       fitToResults();
     });
-    $("#test-here") && ($("#test-here").onclick = creerPharmaciesDeTestIci);
     return;
   }
   ul.innerHTML = list
@@ -424,50 +429,6 @@ $("#locate").addEventListener("click", () => requestLocation());
 
 // ---------------------------------------------------------------------
 //  Rayon de recherche (1 à 50 km, actif quand la position est connue)
-// ---------------------------------------------------------------------
-// Démo : crée 8 pharmacies de test autour de la position (pour tester partout)
-async function creerPharmaciesDeTestIci() {
-  if (!state.user) return;
-  const [lat, lng] = state.user;
-  const noms = ["Pharmacie Ennasr", "Pharmacie Essalam", "Pharmacie Ibn Rochd", "Pharmacie El Amal", "Pharmacie Avicenne", "Pharmacie Errahma", "Pharmacie du Centre", "Pharmacie El Hayat"];
-  const t = Date.now().toString(36);
-  const pharmacies = noms.map((name, i) => {
-    const d = 0.6 + i * 1.7; // km
-    const a = (i * 137.5 * Math.PI) / 180;
-    return {
-      id: `test-${t}-${i + 1}`,
-      name,
-      ville: "Autour de vous",
-      quartier: `Test ${i + 1}`,
-      address: "Adresse de test",
-      lat: lat + (d / 111) * Math.cos(a),
-      lng: lng + (d / (111 * Math.cos((lat * Math.PI) / 180))) * Math.sin(a),
-      phone: "+21321900" + String(100 + i),
-      garde: i % 2 === 0,
-      autorisation: "TEST",
-    };
-  });
-  const stocks = {};
-  for (const p of pharmacies) {
-    stocks[p.id] = {};
-    for (const m of MEDICINES) {
-      const r = seeded(p.id + "|" + m.id);
-      stocks[p.id][m.id] = r > 0.38 ? "dispo" : r > 0.2 ? "limite" : "rupture";
-    }
-    stocks[p.id]["augmentin-1g"] = "rupture";
-    stocks[p.id]["doliprane-1000"] = "dispo";
-  }
-  stocks[pharmacies[1].id]["amox-clav-1g"] = "dispo";
-  stocks[pharmacies[4].id]["amox-clav-1g"] = "dispo";
-  await DB.ajouterPharmaciesDeTest(pharmacies, stocks);
-  await chargerDonnees();
-  state.sansLimite = false;
-  updateUserGraphics();
-  render();
-  fitToResults();
-  toast("🧪 8 pharmacies de test créées autour de vous (dans ce navigateur seulement).", 5000);
-}
-
 function setRadius(km, { fit = true } = {}) {
   state.sansLimite = false;
   state.radius = Math.max(1, Math.min(MAX_RADIUS, km));
@@ -743,7 +704,8 @@ function renderSuggestions() {
   );
 }
 
-function selectMed(med, { fit = true } = {}) {
+function selectMed(med, { fit = true, preserveAvailability = false } = {}) {
+  if (!preserveAvailability) state.availabilityByPharmacy = null;
   state.med = med;
   input.value = med ? med.name : "";
   $("#clear").classList.toggle("hidden", !med);
@@ -826,123 +788,154 @@ async function openAgent(file) {
 
   openModal(`
     <h2 class="modal-title">✦ Agent Saydaliti</h2>
-    <p class="modal-sub">Je lis la photo, je retrouve le médicament et je cherche les pharmacies ${state.user ? `à moins de ${state.radius} km` : "qui l'ont"}.</p>
+    <p class="modal-sub">Lecture de la photo et extraction des médicaments. Aucune recherche de pharmacie ne sera faite avant votre confirmation.</p>
     <img class="photo-preview" src="${photo.dataUrl}" alt="Photo envoyée" />
-    <ul class="steps" id="agent-steps">${stepHtml("spin", "Lecture de la photo…")}</ul>
-    <div id="agent-zone"></div>`);
-  const steps = $("#agent-steps");
-  const zone = $("#agent-zone");
-  const setLast = (kind, text) => {
-    steps.lastElementChild.outerHTML = stepHtml(kind, text);
-  };
+    <ul class="steps">${stepHtml("spin", "Lecture de la photo avec Gemini…")}</ul>`, { dismissable: false });
 
-  // 1) Appel à VOTRE agent IA (agent.js)
-  let reponse = null;
-  if (typeof AGENT_BRANCHE !== "undefined" && AGENT_BRANCHE) {
-    try {
-      reponse = await identifierMedicament(photo);
-    } catch (err) {
-      setLast("bad", `L'agent IA n'a pas répondu (${esc(err.message)}).`);
+  try {
+    const result = await window.identifierMedicament(photo);
+    if (!Array.isArray(result.medicaments) || !result.medicaments.length) {
+      throw new Error("Aucun médicament n'a pu être extrait. Essayez une photo plus nette.");
     }
-  } else {
-    await sleep(400);
-    setLast("bad", "Agent IA pas encore branché (voir agent.js).");
+    ouvrirConfirmationMedicaments(result.medicaments, photo);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Erreur inattendue.";
+    openModal(`
+      <h2 class="modal-title">Identification impossible</h2>
+      <p class="modal-sub">${esc(message)}</p>
+      <div class="modal-actions">
+        <button class="btn" id="agent-retry">Reprendre une photo</button>
+        <button class="btn ghost" id="agent-close">Fermer</button>
+      </div>`, { dismissable: true });
+    $("#agent-retry").onclick = () => { closeModal(); $("#photo-input").click(); };
+    $("#agent-close").onclick = closeModal;
   }
-
-  if (reponse) {
-    const med = reponse.medicament_id ? MEDICINES.find((m) => m.id === reponse.medicament_id) : trouverDansCatalogue(reponse.nom || "", reponse.molecule || "");
-    setLast("ok", `Photo lue : « ${esc(reponse.nom || med?.name || "?")} »${reponse.confiance ? ` · confiance ${esc(reponse.confiance)}` : ""}`);
-    return poursuivreAgent(med, reponse.nom, steps, zone);
-  }
-
-  // 2) Sans agent : l'utilisateur tape le nom lu sur la boîte
-  zone.innerHTML = `
-    <form class="form" id="agent-manual">
-      <div class="field">
-        <label for="f-lu">Quel nom est écrit sur la boîte ?</label>
-        <input id="f-lu" placeholder="Ex : Augmentin 1g" autocomplete="off" />
-      </div>
-      <button class="btn" type="submit">Continuer la recherche</button>
-    </form>`;
-  $("#f-lu").focus();
-  $("#agent-manual").onsubmit = (e) => {
-    e.preventDefault();
-    const txt = $("#f-lu").value.trim();
-    if (!txt) return;
-    steps.insertAdjacentHTML("beforeend", stepHtml("ok", `Nom saisi : « ${esc(txt)} »`));
-    zone.innerHTML = "";
-    poursuivreAgent(trouverDansCatalogue(txt), txt, steps, zone);
-  };
 }
 
-async function poursuivreAgent(med, nomLu, steps, zone) {
-  steps.insertAdjacentHTML("beforeend", stepHtml("spin", "Recherche dans le catalogue…"));
-  await sleep(450);
-  if (!med) {
-    steps.lastElementChild.outerHTML = stepHtml("bad", "Médicament introuvable dans le catalogue");
-    zone.innerHTML = `
-      <div class="result-card ko">
-        <div class="result-name">Je n'ai pas reconnu ce médicament</div>
-        <p class="small" style="margin:6px 0 0">${nomLu ? `« ${esc(nomLu)} » n'est pas dans notre catalogue. ` : ""}Essayez une photo plus nette, ou tapez son nom dans la recherche.</p>
-      </div>
-      <div class="modal-actions">
-        <button class="btn" id="agent-retry">📷 Reprendre une photo</button>
-        <button class="btn ghost" id="agent-close">Fermer</button>
-      </div>`;
-    $("#agent-retry").onclick = () => $("#photo-input").click();
-    $("#agent-close").onclick = closeModal;
-    return;
-  }
-  steps.lastElementChild.outerHTML = stepHtml("ok", `Identifié : <strong>${esc(med.name)}</strong> (${esc(med.molecule)})`);
+function ouvrirConfirmationMedicaments(medicaments, photo) {
+  const options = (selectedId) => `
+    <option value="">Choisir le médicament du catalogue</option>
+    ${MEDICINES.map((med) => `<option value="${esc(med.id)}" ${String(med.id) === String(selectedId) ? "selected" : ""}>${esc(med.name)}${med.molecule ? ` · ${esc(med.molecule)}` : ""}</option>`).join("")}`;
+  const productDetails = (med) => med
+    ? `Ordonnance : ${med.ordonnance ? "requise" : "non indiquée"} · PPA : ${med.prix ?? "non renseigné"}`
+    : "Choisissez un produit du catalogue pour afficher ses informations.";
+  const items = medicaments.map((item, index) => {
+    const selected = MEDICINES.find((med) => String(med.id) === String(item.productId));
+    const confidence = { high: "confiance élevée", medium: "confiance moyenne", low: "confiance faible" }[item.confidence] || "à confirmer";
+    return `
+      <fieldset class="agent-med-card" data-agent-index="${index}">
+        <legend>Médicament ${index + 1} · ${esc(confidence)}</legend>
+        <div class="agent-med-grid">
+          <label class="field">Nom
+            <input data-agent-field="name" value="${esc(item.name || "")}" autocomplete="off" />
+          </label>
+          <label class="field">Molécule / DCI
+            <input data-agent-field="molecule" value="${esc(item.molecule || "")}" autocomplete="off" />
+          </label>
+          <label class="field">Dosage
+            <input data-agent-field="strength" value="${esc(item.strength || "")}" autocomplete="off" />
+          </label>
+          <label class="field">Forme
+            <input data-agent-field="form" value="${esc(item.form || "")}" autocomplete="off" />
+          </label>
+        </div>
+        <label class="field">Produit du catalogue utilisé pour vérifier le stock
+          <select class="agent-product">${options(selected?.id || "")}</select>
+        </label>
+        <p class="agent-product-info">${esc(productDetails(selected))}</p>
+      </fieldset>`;
+  }).join("");
 
-  steps.insertAdjacentHTML("beforeend", stepHtml("spin", `Recherche des pharmacies ${state.gardeOnly ? "de garde " : ""}${state.user ? `à moins de ${state.radius} km` : ""}…`));
-  await sleep(550);
-  const dispo = pharmaciesWithInfo({ med }).filter((p) => p.status !== "rupture");
-  let cible = med, pharmacie = dispo[0], equivalent = null;
-  if (!pharmacie) {
-    steps.lastElementChild.outerHTML = stepHtml("bad", "En rupture dans toutes les pharmacies");
-    steps.insertAdjacentHTML("beforeend", stepHtml("spin", "Recherche d'un équivalent (même molécule)…"));
-    await sleep(500);
-    equivalent = equivalentsFor(med)[0] || null;
-    if (equivalent) {
-      cible = equivalent.m;
-      pharmacie = equivalent.nearest;
-      steps.lastElementChild.outerHTML = stepHtml("ok", `Équivalent trouvé : <strong>${esc(cible.name)}</strong>`);
-    } else {
-      steps.lastElementChild.outerHTML = stepHtml("bad", "Aucun équivalent disponible");
+  openModal(`
+    <h2 class="modal-title">Confirmez les médicaments</h2>
+    <p class="modal-sub">L’IA a relevé ces informations. S’agit-il bien de vos médicaments ? Modifiez les champs si nécessaire, puis associez chaque ligne au bon produit du catalogue pour rechercher son stock.</p>
+    <img class="photo-preview" src="${photo.dataUrl}" alt="Photo analysée" />
+    <form id="agent-review-form">
+      <div class="agent-med-list">${items}</div>
+      <p class="agent-inline-error hidden" id="agent-review-error" role="alert"></p>
+      <div class="modal-actions">
+        <button class="btn" id="agent-next" type="submit">Suivant · rechercher les pharmacies</button>
+        <button class="btn ghost" id="agent-cancel" type="button">Annuler</button>
+      </div>
+    </form>`, { dismissable: true, large: true });
+
+  const form = $("#agent-review-form");
+  form.querySelectorAll(".agent-med-card").forEach((card) => {
+    const productSelect = card.querySelector(".agent-product");
+    const details = card.querySelector(".agent-product-info");
+    const nameInput = card.querySelector('[data-agent-field="name"]');
+    card.querySelectorAll("[data-agent-field]").forEach((field) => {
+      field.addEventListener("input", () => {
+        const exact = field === nameInput
+          ? MEDICINES.find((med) => norm(med.name) === norm(nameInput.value.trim()) || norm(med.id) === norm(nameInput.value.trim()))
+          : null;
+        productSelect.value = exact ? String(exact.id) : "";
+        details.textContent = productDetails(exact);
+      });
+    });
+    productSelect.addEventListener("change", () => {
+      const med = MEDICINES.find((item) => String(item.id) === productSelect.value);
+      details.textContent = productDetails(med);
+      if (!med) return;
+      card.querySelector('[data-agent-field="name"]').value = med.name;
+      card.querySelector('[data-agent-field="molecule"]').value = med.molecule || "";
+      card.querySelector('[data-agent-field="form"]').value = med.form || "";
+    });
+  });
+
+  $("#agent-cancel").onclick = closeModal;
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    const cards = [...form.querySelectorAll(".agent-med-card")];
+    const selected = cards.map((card) => {
+      const product = MEDICINES.find((med) => String(med.id) === card.querySelector(".agent-product").value);
+      return {
+        product,
+        name: card.querySelector('[data-agent-field="name"]').value.trim(),
+      };
+    });
+    const errorEl = $("#agent-review-error");
+    if (selected.some((item) => !item.product)) {
+      errorEl.textContent = "Associez chaque médicament à un produit du catalogue avant de continuer.";
+      errorEl.classList.remove("hidden");
+      return;
     }
-  } else {
-    steps.lastElementChild.outerHTML = stepHtml("ok", `${dispo.length} pharmacie${dispo.length > 1 ? "s ont" : " a"} ce médicament`);
-  }
 
-  zone.innerHTML = pharmacie
-    ? `
-      <div class="result-card">
-        <div class="small muted">${equivalent ? "Équivalent conseillé" : state.user ? "Pharmacie la plus proche" : "Pharmacie qui l'a"}</div>
-        <div class="result-name">${esc(pharmacie.name)}</div>
-        <div class="small">${esc(cible.name)} · ${STATUS[pharmacie.status].label} · ${
-          pharmacie.dist != null ? `${fmtKm(pharmacie.dist)} (≈ ${carMin(pharmacie.dist)} min)` : esc(pharmacie.ville)
-        }</div>
-        ${equivalent ? `<p class="note">Demandez l'avis du pharmacien avant de remplacer ${esc(med.name)} par un équivalent.</p>` : ""}
-      </div>
-      <div class="modal-actions">
-        <button class="btn" id="agent-go">Voir sur la carte et réserver</button>
-        <button class="btn ghost" id="agent-close">Fermer</button>
-      </div>`
-    : `
-      <div class="result-card ko">
-        <div class="result-name">Aucune pharmacie n'en a pour l'instant</div>
-        <p class="small" style="margin:6px 0 0">Essayez d'élargir le rayon ou d'afficher toutes les pharmacies (pas seulement de garde).</p>
-      </div>
-      <div class="modal-actions">
-        <button class="btn" id="agent-go">Voir les résultats</button>
-        <button class="btn ghost" id="agent-close">Fermer</button>
-      </div>`;
-  $("#agent-close").onclick = closeModal;
-  $("#agent-go").onclick = () => {
-    closeModal();
-    selectMed(cible, { fit: !pharmacie });
-    if (pharmacie) selectPharmacy(pharmacie.id);
+    const button = $("#agent-next");
+    button.disabled = true;
+    button.textContent = "Recherche en cours…";
+    errorEl.classList.add("hidden");
+    try {
+      const productIds = [...new Set(selected.map((item) => String(item.product.id)))];
+      const rows = await DB.rechercherDisponibiliteMedicaments(productIds);
+      const availability = {};
+      const pharmacyIds = new Set(rows.map((row) => String(row.pharmacieId)));
+      for (const pharmacy of PHARMACIES) {
+        if (!pharmacyIds.has(String(pharmacy.id))) continue;
+        const pharmacyRows = rows.filter((row) => String(row.pharmacieId) === String(pharmacy.id));
+        availability[pharmacy.id] = {
+          available: productIds.every((id) =>
+            pharmacyRows.some((row) => String(row.medicamentId) === id && ["dispo", "limite"].includes(row.statut))
+          ),
+        };
+      }
+
+      state.availabilityByPharmacy = availability;
+      state.gardeOnly = false;
+      document.querySelector('.seg[data-filter="garde"]').classList.remove("active");
+      document.querySelector('.seg[data-filter="all"]').classList.add("active");
+      closeModal();
+      selectMed(selected[0].product, { fit: false, preserveAvailability: true });
+      render();
+      fitToResults();
+      toast(`Disponibilité vérifiée pour ${productIds.length} médicament${productIds.length > 1 ? "s" : ""} : pharmacies vertes = disponibles, rouges = indisponibles.`);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Erreur inattendue.";
+      errorEl.textContent = `La recherche a échoué : ${message}`;
+      errorEl.classList.remove("hidden");
+      button.disabled = false;
+      button.textContent = "Réessayer";
+    }
   };
 }
 

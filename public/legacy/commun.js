@@ -5,6 +5,7 @@ const auDemarrage = (f) => (document.readyState === "loading" ? document.addEven
 // =====================================================================
 
 const $ = (s) => document.querySelector(s);
+const icon = (name, size = 16, filled = false) => window.saydalitiIcon(name, size, filled);
 const norm = (s) => (s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -42,14 +43,14 @@ const telLocal = (t) => (t || "").replace(/^\+213/, "0").replace(/^(0[567])(\d{2
 
 // Services proposés par les pharmacies (profil)
 const SERVICES = {
-  tension: { label: "Prise de tension", ico: "🩺" },
-  glycemie: { label: "Test de glycémie", ico: "🩸" },
-  livraison: { label: "Livraison à domicile", ico: "🛵" },
-  para: { label: "Parapharmacie", ico: "🧴" },
-  ortho: { label: "Orthopédie", ico: "🦯" },
-  bebe: { label: "Espace bébé", ico: "🍼" },
-  injection: { label: "Injections / pansements", ico: "💉" },
-  conseil: { label: "Conseil nutrition", ico: "🥗" },
+  tension: { label: "Prise de tension", ico: icon("Activity", 14) },
+  glycemie: { label: "Test de glycémie", ico: icon("Droplet", 14) },
+  livraison: { label: "Livraison à domicile", ico: icon("Bike", 14) },
+  para: { label: "Parapharmacie", ico: icon("SprayCan", 14) },
+  ortho: { label: "Orthopédie", ico: icon("Activity", 14) },
+  bebe: { label: "Espace bébé", ico: icon("Baby", 14) },
+  injection: { label: "Injections / pansements", ico: icon("Syringe", 14) },
+  conseil: { label: "Conseil nutrition", ico: icon("Apple", 14) },
 };
 
 // Ouverte maintenant ? (garde = 24h/24 ; vendredi fermé si coché)
@@ -70,7 +71,11 @@ function resumeAvis(liste) {
   if (!liste.length) return { moyenne: null, nombre: 0 };
   return { moyenne: liste.reduce((s, a) => s + a.note, 0) / liste.length, nombre: liste.length };
 }
-const etoiles = (n) => "★★★★★".slice(0, Math.round(n)) + "☆☆☆☆☆".slice(0, 5 - Math.round(n));
+const etoiles = (n) =>
+  Array.from({ length: 5 }, (_, i) => {
+    const active = i < Math.round(n);
+    return `<span class="star-icon">${icon("Star", 14, active)}</span>`;
+  }).join("");
 const fmtNote = (n) => n.toFixed(1).replace(".", ",");
 
 const STATUS = {
@@ -86,9 +91,9 @@ const RESA_STATUTS = {
 };
 
 const ICONS = {
-  moon: '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>',
-  moonSm: '<svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>',
-  sun: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+  moon: icon("Moon", 18),
+  moonSm: icon("Moon", 11),
+  sun: icon("Sun", 18),
 };
 
 function toast(html, ms = 3800) {

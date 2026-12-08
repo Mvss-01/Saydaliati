@@ -78,6 +78,61 @@ export const DB = (() => {
     if (error) throw new Error(error.message || "Erreur lors de l'accès à Supabase.");
   }
 
+  function patientDepuisUtilisateur(user) {
+    const inscription = user.user_metadata?.patient_registration;
+    const email = user.email?.trim().toLowerCase();
+    if (user.user_metadata?.role !== "patient" || !inscription || !email) return null;
+
+    const patient = {
+      id: user.id,
+      nom: inscription.nom,
+      tel: inscription.tel,
+      wilaya: inscription.wilaya || "",
+      email,
+      date: inscription.date || maintenant(),
+    };
+    const patients = lire(K.patients, []);
+    const index = patients.findIndex((p) => p.id === user.id);
+    if (index === -1) patients.push(patient);
+    else patients[index] = { ...patients[index], ...patient };
+    ecrire(K.patients, patients);
+    localStorage.setItem(K.sessionPatient, user.id);
+    return patient;
+  }
+
+  const UUID_FORMAT = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  function verifierIdsProduits(ids) {
+    if (ids.some((id) => !UUID_FORMAT.test(String(id)))) {
+      throw new Error("Le stock ne peut être enregistré que pour des produits UUID présents dans la table products.");
+    }
+  }
+
+  function quantitePourStatut(statut, quantite) {
+    if (!["dispo", "limite", "rupture"].includes(statut)) {
+      throw new Error("Statut de stock invalide.");
+    }
+    if (quantite == null) return statut === "rupture" ? 0 : statut === "limite" ? 3 : 20;
+    const stock = Number(quantite);
+    if (!Number.isSafeInteger(stock) || stock < 0) throw new Error("La quantité en stock doit être un entier positif ou nul.");
+    return stock;
+  }
+
+  async function prixDesProduits(supabase, ids) {
+    if (!ids.length) return new Map();
+    const { data, error } = await supabase.from("products").select("id, ppa").in("id", ids);
+    verifierErreur(error);
+    const prices = new Map();
+    for (const product of data || []) {
+      const price = Number(product.ppa);
+      if (product.ppa != null && Number.isFinite(price)) prices.set(String(product.id), price);
+    }
+    const missing = ids.filter((id) => !prices.has(String(id)));
+    if (missing.length) {
+      throw new Error(`Impossible d'enregistrer le stock : PPA manquant pour le(s) produit(s) ${missing.join(", ")}.`);
+    }
+    return prices;
+  }
+
   function mapperMedicament(row) {
     return {
       id: row.id,
@@ -88,6 +143,8 @@ export const DB = (() => {
       classe: "",
       conseil: "",
       ordonnance: row.requires_ordonnance ?? false,
+      prix: row.ppa ?? null,
+      prix: row.ppa ?? null,
     };
   }
 
@@ -97,18 +154,41 @@ export const DB = (() => {
     if (typeof point === "string") {
       try {
         point = JSON.parse(point);
-      } catch {
-        const wkt = /^(?:SRID=\d+;)?POINT\s*\(\s*(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)\s*\)$/i.exec(point);
-        if (!wkt) throw new Error("La colonne pharmacies.localisation doit être renvoyée en GeoJSON ou WKT POINT.");
-        return [Number(wkt[1]), Number(wkt[2])];
+      } catch { /* Parse WKT or EWKB below. */ }
+    }
+
+    if (typeof point === "string") {
+      const number = "[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?";
+      const wkt = new RegExp(`^(?:SRID=\\d+;)?POINT\\s*\\(\\s*(${number})\\s+(${number})\\s*\\)$`, "i").exec(point.trim());
+      if (wkt) return verifierPoint([Number(wkt[1]), Number(wkt[2])]);
+
+      const hex = point.replace(/^(?:\\x|0x)/i, "").replace(/\s/g, "");
+      if (/^(?:[0-9a-f]{2})+$/i.test(hex) && hex.length >= 42) {
+        const bytes = Uint8Array.from(hex.match(/.{2}/g), (byte) => parseInt(byte, 16));
+        const view = new DataView(bytes.buffer);
+        const littleEndian = bytes[0] === 1;
+        if (littleEndian || bytes[0] === 0) {
+          const type = view.getUint32(1, littleEndian);
+          const hasSrid = (type & 0x20000000) !== 0;
+          const hasEwkbFlags = (type & 0xe0000000) !== 0;
+          const baseType = hasEwkbFlags ? type & 0xff : type >= 1000 ? type % 1000 : type;
+          const offset = 5 + (hasSrid ? 4 : 0);
+          if (baseType === 1 && bytes.length >= offset + 16) {
+            return verifierPoint([view.getFloat64(offset, littleEndian), view.getFloat64(offset + 8, littleEndian)]);
+          }
+        }
       }
+      throw new Error("La colonne pharmacies.localisation doit être renvoyée en GeoJSON, WKT POINT ou EWKB Point.");
     }
 
     const coordinates = point?.coordinates;
     if (!Array.isArray(coordinates) || coordinates.length < 2) {
       throw new Error("Format inconnu dans pharmacies.localisation; utilisez un point GeoJSON.");
     }
-    const [lng, lat] = coordinates.map(Number);
+    return verifierPoint(coordinates.slice(0, 2).map(Number));
+  }
+
+  function verifierPoint([lng, lat]) {
     if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
       throw new Error("Coordonnées invalides dans pharmacies.localisation.");
     }
@@ -174,7 +254,7 @@ export const DB = (() => {
         wilaya_code: inscription.wilaya_code,
         commune: inscription.ville,
         address: inscription.address,
-        localisation: { type: "Point", coordinates: [inscription.lng, inscription.lat] },
+        localisation: `SRID=4326;POINT(${inscription.lng} ${inscription.lat})`,
         open_hours: "08:30",
         close_hours: "20:00",
         open_days: [0, 1, 2, 3, 4, 6],
@@ -210,8 +290,38 @@ export const DB = (() => {
       return [...pharmacies, ...lire(K.demoPharmacies, [])];
     },
     async stocks() {
-      await pret();
-      return lire(K.stocks, {});
+      const { data, error } = await getSupabase()
+        .from("pharmacy_stock")
+        .select("pharmacy_id, product_id, stock, prix, date_peremption, updated_at");
+      verifierErreur(error);
+      const stocks = {};
+      const today = new Date().toISOString().slice(0, 10);
+      for (const row of data || []) {
+        const quantity = Number(row.stock);
+        const expired = row.date_peremption && row.date_peremption < today;
+        (stocks[row.pharmacy_id] ||= {})[row.product_id] = {
+          statut: expired || quantity <= 0 ? "rupture" : quantity <= 5 ? "limite" : "dispo",
+          quantite: quantity,
+          prix: row.prix,
+          datePeremption: row.date_peremption,
+          maj: row.updated_at,
+        };
+      }
+      return stocks;
+    },
+    async rechercherDisponibiliteMedicaments(productIds) {
+      const ids = [...new Set(productIds.map(String).filter(Boolean))];
+      if (!ids.length) return [];
+      const { data, error } = await getSupabase().rpc("search_medicament_availability", {
+        p_product_ids: ids,
+      });
+      verifierErreur(error);
+      return (data || []).map((row) => ({
+        pharmacieId: row.pharmacy_id,
+        medicamentId: row.product_id,
+        statut: row.status,
+        quantite: row.stock,
+      }));
     },
 
     // Ajoute au catalogue des médicaments inconnus (ex. venant d'un CSV)
@@ -223,20 +333,80 @@ export const DB = (() => {
 
     // ---------------- Stock (pharmacien connecté)
     async majStock(pharmacieId, medicamentId, statut, quantite = null) {
-      await pret();
-      const s = lire(K.stocks, {});
-      (s[pharmacieId] ||= {})[medicamentId] = { statut, quantite, maj: maintenant() };
-      ecrire(K.stocks, s);
+      const supabase = getSupabase();
+      const productId = String(medicamentId);
+      verifierIdsProduits([productId]);
+      const { data: current, error: readError } = await supabase
+        .from("pharmacy_stock")
+        .select("prix, date_peremption")
+        .eq("pharmacy_id", String(pharmacieId))
+        .eq("product_id", productId)
+        .maybeSingle();
+      verifierErreur(readError);
+      const prices = current ? null : await prixDesProduits(supabase, [productId]);
+      const { error } = await supabase.from("pharmacy_stock").upsert(
+        {
+          pharmacy_id: String(pharmacieId),
+          product_id: productId,
+          stock: quantitePourStatut(statut, quantite),
+          prix: current?.prix ?? prices.get(productId),
+          date_peremption: current?.date_peremption ?? null,
+          updated_at: maintenant(),
+        },
+        { onConflict: "pharmacy_id,product_id" },
+      );
+      verifierErreur(error);
     },
     // lignes : [{ medicamentId, statut, quantite }]
     async importerStock(pharmacieId, lignes, { absentsEnRupture = false } = {}) {
-      await pret();
-      const s = lire(K.stocks, {});
+      const supabase = getSupabase();
       const t = maintenant();
-      const st = (s[pharmacieId] ||= {});
-      if (absentsEnRupture) for (const id of Object.keys(st)) st[id] = { statut: "rupture", quantite: 0, maj: t };
-      for (const l of lignes) st[l.medicamentId] = { statut: l.statut, quantite: l.quantite ?? null, maj: t };
-      ecrire(K.stocks, s);
+      const stock = new Map();
+      const productIds = [...new Set(lignes.map((line) => String(line.medicamentId)))];
+      verifierIdsProduits(productIds);
+      if (!absentsEnRupture && !productIds.length) return 0;
+      let existingQuery = supabase
+        .from("pharmacy_stock")
+        .select("product_id, stock, prix, date_peremption")
+        .eq("pharmacy_id", String(pharmacieId));
+      if (!absentsEnRupture) existingQuery = existingQuery.in("product_id", productIds);
+      const { data: existingRows, error: existingError } = await existingQuery;
+      verifierErreur(existingError);
+      const existing = new Map((existingRows || []).map((row) => [String(row.product_id), row]));
+
+      if (absentsEnRupture) {
+        for (const row of existing.values()) {
+          stock.set(String(row.product_id), {
+            pharmacy_id: String(pharmacieId),
+            product_id: row.product_id,
+            stock: 0,
+            prix: row.prix,
+            date_peremption: row.date_peremption,
+            updated_at: t,
+          });
+        }
+      }
+
+      const newProductIds = productIds.filter((id) => !existing.has(id));
+      const prices = await prixDesProduits(supabase, newProductIds);
+      for (const line of lignes) {
+        const productId = String(line.medicamentId);
+        const current = existing.get(productId);
+        stock.set(String(line.medicamentId), {
+          pharmacy_id: String(pharmacieId),
+          product_id: productId,
+          stock: quantitePourStatut(line.statut, line.quantite),
+          prix: current?.prix ?? prices.get(productId),
+          date_peremption: current?.date_peremption ?? null,
+          updated_at: t,
+        });
+      }
+      if (stock.size) {
+        const { error } = await supabase
+          .from("pharmacy_stock")
+          .upsert([...stock.values()], { onConflict: "pharmacy_id,product_id" });
+        verifierErreur(error);
+      }
       return lignes.length;
     },
 
@@ -273,16 +443,20 @@ export const DB = (() => {
       const { data, error } = await getSupabase().auth.signUp({
         email: email.trim().toLowerCase(),
         password: motDePasse,
-        options: { data: { role: "pharmacien", pharmacy_registration: inscription } },
+        options: {
+          data: { role: "pharmacien", pharmacy_registration: inscription },
+          emailRedirectTo: `${window.location.origin}/pharmacien`,
+        },
       });
       verifierErreur(error);
       if (!data.user) throw new Error("Supabase n'a pas retourné le compte créé.");
-      if (!data.session) {
-        throw new Error("Compte créé. Confirmez votre e-mail, puis connectez-vous pour terminer l'inscription de la pharmacie.");
+      if (Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+        throw new Error("Un compte existe déjà avec cet e-mail.");
       }
+      if (!data.session) return { confirmationRequired: true };
       const p = await profilPharmacie(data.user);
       if (!p) throw new Error("Le profil de la pharmacie n'a pas pu être créé.");
-      return p;
+      return { confirmationRequired: false, pharmacy: p };
     },
     async connexion(email, motDePasse) {
       const { data, error } = await getSupabase().auth.signInWithPassword({
@@ -312,29 +486,65 @@ export const DB = (() => {
     async inscriptionPatient({ email, motDePasse, nom, tel, wilaya }) {
       await pret();
       email = email.trim().toLowerCase();
-      const comptes = lire(K.comptesPatients, {});
-      if (comptes[email]) throw new Error("Un compte existe déjà avec cet e-mail.");
-      const p = { id: uuid(), nom: nom.trim(), tel, wilaya: wilaya || "", email, date: maintenant() };
-      const tous = lire(K.patients, []);
-      tous.push(p);
-      ecrire(K.patients, tous);
-      comptes[email] = { hash: await hash(motDePasse), patientId: p.id };
-      ecrire(K.comptesPatients, comptes);
-      localStorage.setItem(K.sessionPatient, p.id);
-      return p;
+      const { data, error } = await getSupabase().auth.signUp({
+        email,
+        password: motDePasse,
+        options: {
+          data: {
+            role: "patient",
+            patient_registration: { nom: nom.trim(), tel, wilaya: wilaya || "", date: maintenant() },
+          },
+          emailRedirectTo: `${window.location.origin}/compte`,
+        },
+      });
+      verifierErreur(error);
+      if (!data.user) throw new Error("Supabase n'a pas retourné le compte créé.");
+      if (Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+        throw new Error("Un compte existe déjà avec cet e-mail.");
+      }
+      if (!data.session) return { confirmationRequired: true };
+      const patient = patientDepuisUtilisateur(data.user);
+      if (!patient) throw new Error("Le profil du patient n'a pas pu être créé.");
+      return { confirmationRequired: false, patient };
     },
     async connexionPatient(email, motDePasse) {
       await pret();
-      const c = lire(K.comptesPatients, {})[email.trim().toLowerCase()];
-      if (!c || c.hash !== (await hash(motDePasse))) throw new Error("E-mail ou mot de passe incorrect.");
-      localStorage.setItem(K.sessionPatient, c.patientId);
-      return lire(K.patients, []).find((p) => p.id === c.patientId);
+      const normalizedEmail = email.trim().toLowerCase();
+      if (normalizedEmail === "patient@saydaliti.test") {
+        const demo = lire(K.comptesPatients, {})[normalizedEmail];
+        if (demo && demo.hash === (await hash(motDePasse))) {
+          localStorage.setItem(K.sessionPatient, demo.patientId);
+          return lire(K.patients, []).find((p) => p.id === demo.patientId);
+        }
+      }
+
+      const { data, error } = await getSupabase().auth.signInWithPassword({
+        email: normalizedEmail,
+        password: motDePasse,
+      });
+      verifierErreur(error);
+      if (!data.user) throw new Error("E-mail ou mot de passe incorrect.");
+      const patient = patientDepuisUtilisateur(data.user);
+      if (!patient) {
+        await getSupabase().auth.signOut();
+        throw new Error("Aucun compte patient n'est associé à cet e-mail.");
+      }
+      return patient;
     },
     async deconnexionPatient() {
       localStorage.removeItem(K.sessionPatient);
+      const { data, error } = await getSupabase().auth.getSession();
+      verifierErreur(error);
+      if (data.session?.user.user_metadata?.role === "patient") {
+        const { error: signOutError } = await getSupabase().auth.signOut();
+        verifierErreur(signOutError);
+      }
     },
     async patientConnecte() {
       await pret();
+      const { data, error } = await getSupabase().auth.getSession();
+      verifierErreur(error);
+      if (data.session) return patientDepuisUtilisateur(data.session.user);
       const id = localStorage.getItem(K.sessionPatient);
       return id ? lire(K.patients, []).find((p) => p.id === id) || null : null;
     },
@@ -425,6 +635,7 @@ export const DB = (() => {
         .channel("saydaliti-database")
         .on("postgres_changes", { event: "*", schema: "public", table: "pharmacies" }, () => cb("pharmacies"))
         .on("postgres_changes", { event: "*", schema: "public", table: "products" }, () => cb("medicaments"))
+        .on("postgres_changes", { event: "*", schema: "public", table: "pharmacy_stock" }, () => cb("stocks"))
         .subscribe((status) => {
           if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") console.error(`Supabase Realtime: ${status}`);
         });

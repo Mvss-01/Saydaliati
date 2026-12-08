@@ -16,6 +16,7 @@ Le catalogue et les pharmacies partagées utilisent Supabase. Configurez ces var
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://<project>.supabase.co
 NEXT_PUBLIC_PUBLISHABLE_KEY=<publishable-or-anon-key>
+GOOGLE_API_KEY=<server-side-gemini-api-key>
 ```
 
 Le client lit `public.products` et les pharmacies `public.pharmacies` dont `etat = 'active'` et dont l'emplacement est renseigné. Les colonnes `products.name`, `dci`, `forme` et `requires_ordonnance` alimentent le catalogue. La pharmacie utilise `name`, `wilaya_code`, `commune`, `address`, `localisation` (point GeoJSON), `open_hours`, `close_hours`, `open_days`, `is_de_garde` et `phone`. `open_days` est interprété comme les jours PostgreSQL `0` (dimanche) à `6` (samedi). Les inscriptions et connexions de pharmaciens passent par Supabase Auth; chaque compte doit posséder une pharmacie avec `owner_id = auth.uid()`.
@@ -38,7 +39,7 @@ create policy "pharmacists can update their pharmacy" on public.pharmacies
   using (owner_id = auth.uid()) with check (owner_id = auth.uid());
 ```
 
-Si la confirmation d'adresse e-mail est activée, confirmez l'adresse puis reconnectez-vous pour finaliser la création de la pharmacie. Les autres fonctionnalités (stocks, profils patients, réservations, avis et recherches) restent en données de démonstration tant que leurs tables et politiques RLS ne sont pas définies. Les informations sans colonne correspondante (quartier, services, WhatsApp et annonces) ne sont conservées que localement.
+Si la confirmation d'adresse e-mail est activée, confirmez l'adresse puis reconnectez-vous pour finaliser la création de la pharmacie. Appliquez `supabase/migrations/20261208203000_medicine_availability.sql` dans le SQL Editor Supabase pour créer le stock partagé et la fonction RPC `search_medicament_availability(p_product_ids text[])`. Les comptes pharmaciens mettent alors à jour le stock de leur pharmacie; le catalogue IA nécessite aussi une clé Gemini côté serveur (`GOOGLE_API_KEY`, ou `GEMINI_API_KEY`). Les profils patients, réservations, avis et recherches restent en données de démonstration tant que leurs tables ne sont pas définies. Les informations sans colonne correspondante (quartier, services, WhatsApp et annonces) ne sont conservées que localement.
 
 Pour les mises à jour en direct, activez Realtime pour `public.pharmacies` et `public.products`. Les médicaments inconnus importés par CSV restent locaux : leur ajout à `products` devra aussi fournir le champ obligatoire `ppa`.
 
@@ -58,7 +59,7 @@ Pour les mises à jour en direct, activez Realtime pour `public.pharmacies` et `
   - On y arrive toujours par un lien classique `<a href>` (chargement complet), car ces scripts déclarent des variables globales.
 - `src/lib/db.js` : **la seule couche de données**. Le catalogue et les pharmacies utilisent Supabase; les fonctions sans table fournie utilisent `localStorage`.
 - `src/lib/seed.js` : données de démonstration pour les fonctions qui ne sont pas encore reliées à une table.
-- `public/legacy/agent.js` : **à compléter** avec votre agent IA qui reconnaît un médicament sur une photo (`AGENT_BRANCHE = true`).
+- `public/legacy/agent.js` : appelle l'API d'identification Gemini; la clé reste côté serveur.
 
 > ⚠️ Ne mettez jamais de clé d'API dans le code du navigateur. Avec Supabase, seule la clé publique `anon` va dans le navigateur, et les règles RLS protègent les données.
 

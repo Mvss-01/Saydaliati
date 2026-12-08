@@ -2,7 +2,7 @@
 
 // Compte patient : connexion ou inscription (obligatoire pour utiliser /app)
 import { useEffect, useState, type FormEvent } from "react";
-import { FlaskConical } from "lucide-react";
+import { CheckCircle2, FlaskConical, Mail, X } from "lucide-react";
 import { DB } from "@/lib/db";
 import { SEED_MOT_DE_PASSE } from "@/lib/seed";
 import { BTN } from "@/components/landing/styles";
@@ -42,6 +42,7 @@ export default function CompteForm() {
   const [envoi, setEnvoi] = useState(false);
   const [err, setErr] = useState<Record<string, boolean>>({});
   const [demo, setDemo] = useState({ email: "", mdp: "" });
+  const [emailConfirmation, setEmailConfirmation] = useState("");
 
   useEffect(() => {
     // Déjà connecté : directement dans l'app
@@ -94,7 +95,12 @@ export default function CompteForm() {
     if (!Object.values(ok).every(Boolean)) return;
     setEnvoi(true);
     try {
-      await DB.inscriptionPatient({ email: v("s-email"), motDePasse: v("s-mdp"), nom: v("s-nom"), tel, wilaya: v("s-wilaya") });
+      const resultat = await DB.inscriptionPatient({ email: v("s-email"), motDePasse: v("s-mdp"), nom: v("s-nom"), tel, wilaya: v("s-wilaya") });
+      if (resultat.confirmationRequired) {
+        setEmailConfirmation(v("s-email").trim());
+        setEnvoi(false);
+        return;
+      }
       window.location.replace(pageSuivante());
     } catch (x) {
       setMsg((x as Error).message);
@@ -166,6 +172,39 @@ export default function CompteForm() {
             Déjà un compte ? <button type="button" className={lien} onClick={() => changerVue("login")}>Se connecter</button>
           </p>
         </section>
+      )}
+      {emailConfirmation && (
+        <div className="fixed inset-0 z-[100] grid place-items-center bg-navy/55 px-4 py-6 backdrop-blur-sm">
+          <section role="dialog" aria-modal="true" aria-labelledby="confirmation-title" aria-describedby="confirmation-description" className="relative w-full max-w-[440px] rounded-[26px] border border-line bg-white p-7 text-center shadow-2xl sm:p-8">
+            <button type="button" aria-label="Fermer" onClick={() => setEmailConfirmation("")} className="absolute right-4 top-4 grid size-9 place-items-center rounded-full text-muted transition hover:bg-page hover:text-ink">
+              <X size={19} aria-hidden="true" />
+            </button>
+            <div className="mx-auto mb-4 grid size-16 place-items-center rounded-[20px] bg-brand-soft text-brand">
+              <Mail size={29} strokeWidth={2.2} aria-hidden="true" />
+            </div>
+            <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-3 py-1 text-xs font-bold text-brand">
+              <CheckCircle2 size={14} aria-hidden="true" /> Inscription réussie
+            </div>
+            <h2 id="confirmation-title" className="mb-2 text-[24px] font-extrabold tracking-[-0.03em]">Confirmez votre adresse e-mail</h2>
+            <p id="confirmation-description" className="mb-2 text-[14.5px] leading-relaxed text-muted">
+              Nous avons envoyé un lien de confirmation à <strong className="break-all text-ink">{emailConfirmation}</strong>.
+            </p>
+            <p className="mb-6 text-[14.5px] leading-relaxed text-muted">
+              Cliquez sur ce lien pour confirmer votre adresse, puis revenez vous connecter à votre compte. Pensez à vérifier vos courriers indésirables.
+            </p>
+            <button
+              type="button"
+              className={`${BTN.primary} ${BTN.big} w-full`}
+              onClick={() => {
+                setDemo({ email: emailConfirmation, mdp: "" });
+                setEmailConfirmation("");
+                changerVue("login");
+              }}
+            >
+              J&apos;ai compris, aller à la connexion
+            </button>
+          </section>
+        </div>
       )}
     </div>
   );

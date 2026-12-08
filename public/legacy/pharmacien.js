@@ -96,31 +96,22 @@ $("#login-form").addEventListener("submit", async (e) => {
   }
 });
 
-// ---- Carte d'inscription : cliquer pour placer la pharmacie
-let signupMap = null, signupPin = null, signupPos = null;
+// ---- La carte et ses outils sont rendus par PharmacyLocationMap (React Leaflet)
+let signupPos = null, signupLocationPending = false;
 function initSignupMap() {
-  if (signupMap) return setTimeout(() => signupMap.invalidateSize(), 50);
-  signupMap = L.map("signup-map").setView([35.6, 3.2], 6);
-  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "&copy; OpenStreetMap", maxZoom: 19 }).addTo(signupMap);
-  signupMap.on("click", (e) => placerPharmacie([e.latlng.lat, e.latlng.lng]));
-  setTimeout(() => signupMap.invalidateSize(), 50);
+  window.dispatchEvent(new Event("saydaliti:map-visible"));
 }
-function placerPharmacie(pos, zoom) {
-  signupPos = pos;
-  const icon = L.divIcon({ className: "", html: '<div class="pin neutral"><span>+</span></div>', iconSize: [34, 34], iconAnchor: [17, 34] });
-  if (signupPin) signupPin.setLatLng(pos);
-  else signupPin = L.marker(pos, { icon, draggable: true }).addTo(signupMap).on("dragend", (e) => placerPharmacie([e.target.getLatLng().lat, e.target.getLatLng().lng]));
-  if (zoom) signupMap.setView(pos, zoom);
-  $("#pos-txt").textContent = `✓ Position : ${pos[0].toFixed(5)}, ${pos[1].toFixed(5)} (vous pouvez déplacer l'épingle)`;
+window.addEventListener("saydaliti:location-change", (event) => {
+  const { lat, lng } = event.detail;
+  signupPos = [lat, lng];
   $('[data-f="position"]').classList.remove("invalid");
-}
-$("#pos-gps").addEventListener("click", () => {
-  if (!navigator.geolocation) return toast("La géolocalisation n'est pas disponible.");
-  navigator.geolocation.getCurrentPosition(
-    (p) => placerPharmacie([p.coords.latitude, p.coords.longitude], 17),
-    () => toast("Position refusée ou introuvable. Cliquez directement sur la carte."),
-    { enableHighAccuracy: true, timeout: 10000 }
-  );
+});
+window.addEventListener("saydaliti:location-pending", (event) => {
+  signupLocationPending = event.detail;
+});
+window.addEventListener("saydaliti:location-reset", () => {
+  signupPos = null;
+  signupLocationPending = false;
 });
 
 $("#signup-form").addEventListener("submit", async (e) => {
@@ -136,7 +127,7 @@ $("#signup-form").addEventListener("submit", async (e) => {
     ville: v("#s-ville").length >= 2,
     adresse: v("#s-adresse").length >= 4,
     tel: TEL_DZ.test(tel),
-    position: !!signupPos,
+    position: !!signupPos && !signupLocationPending,
     email: /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email),
     mdp: mdp.length >= 8 && /\d/.test(mdp),
     mdp2: mdp === $("#s-mdp2").value && mdp.length > 0,
@@ -154,7 +145,7 @@ $("#signup-form").addEventListener("submit", async (e) => {
   btn.disabled = true;
   btn.textContent = "Création…";
   try {
-    const p = await DB.inscription({
+    const resultat = await DB.inscription({
       email,
       motDePasse: mdp,
       pharmacie: {
@@ -171,9 +162,22 @@ $("#signup-form").addEventListener("submit", async (e) => {
       },
     });
     $("#signup-form").reset();
-    signupPin?.remove();
-    signupPin = signupPos = null;
-    $("#pos-txt").textContent = "Cliquez sur la carte pour placer votre pharmacie.";
+    window.dispatchEvent(new Event("saydaliti:location-reset"));
+    if (resultat.confirmationRequired) {
+      openModal(`
+        <div class="modal-icon">✉️</div>
+        <h2 class="modal-title">Confirmez votre adresse e-mail</h2>
+        <p class="modal-sub">Votre inscription est enregistrée. Consultez votre boîte e-mail, cliquez sur le lien de confirmation, puis revenez vous connecter pour terminer l'inscription de votre pharmacie. Pensez à vérifier vos courriers indésirables.</p>
+        <div class="modal-actions">
+          <button class="btn" id="confirmation-login">J'ai compris, aller à la connexion</button>
+        </div>`);
+      $("#confirmation-login").onclick = () => {
+        closeModal();
+        setAuthTab("login");
+      };
+      return;
+    }
+    const p = resultat.pharmacy;
     await ouvrirTableauDeBord(p);
     setTab("stock");
     openModal(`
@@ -1014,13 +1018,28 @@ $("#reset").addEventListener("click", async () => {
   toast("Données de test réinitialisées.");
 });
 
+const modeInitial = new URLSearchParams(location.search).get("mode");
+montrerAuth();
+setAuthTab(modeInitial === "inscription" ? "signup" : "login");
+
 (async () => {
-  const me = await DB.pharmacieConnectee();
-  const villes = [...new Set((await DB.pharmacies()).map((p) => p.ville))].sort();
-  $("#villes").innerHTML = villes.map((v) => `<option value="${esc(v)}">`).join("");
-  if (me) await ouvrirTableauDeBord(me);
-  else {
-    montrerAuth();
-    if (new URLSearchParams(location.search).get("mode") === "inscription") setAuthTab("signup");
+  try {
+    const me = await DB.pharmacieConnectee();
+    if (me) {
+      await ouvrirTableauDeBord(me);
+      return;
+    }
+  } catch (error) {
+    console.error("Impossible de charger le compte pharmacien :", error);
+    toast(esc(error.message || "Impossible de charger le compte pharmacien."), 5000);
+    return;
+  }
+
+  try {
+    const villes = [...new Set((await DB.pharmacies()).map((p) => p.ville))].sort();
+    $("#villes").innerHTML = villes.map((ville) => `<option value="${esc(ville)}">`).join("");
+  } catch (error) {
+    console.error("Impossible de charger les pharmacies :", error);
+    toast(esc(error.message || "Impossible de charger les pharmacies."), 5000);
   }
 })();
