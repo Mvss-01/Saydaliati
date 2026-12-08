@@ -2,6 +2,7 @@
 
 // Parties interactives de la landing page (côté navigateur)
 import { useEffect, useState, type FormEvent } from "react";
+import { ArrowRight, Hospital, UserRound } from "lucide-react";
 import { DB } from "@/lib/db";
 import { BTN } from "./styles";
 
@@ -21,7 +22,7 @@ export function NavActions() {
   if (patient)
     return (
       <a className={BTN.primary} href="/app">
-        👤 Mon espace ({patient.nom.split(" ")[0]})
+        <span className="inline-flex items-center gap-1.5"><UserRound size={16} aria-hidden="true" /> Mon espace ({patient.nom.split(" ")[0]})</span>
       </a>
     );
   return (
@@ -58,7 +59,7 @@ export function NavOmbre({ children }: { children: React.ReactNode }) {
 export function JoinCard() {
   const [publicCible, setPublic] = useState<"patient" | "pharmacien">("patient");
   const patient = usePatient();
-  const onglet = (k: "patient" | "pharmacien", label: string) => (
+  const onglet = (k: "patient" | "pharmacien", label: React.ReactNode) => (
     <button
       role="tab"
       aria-selected={publicCible === k}
@@ -74,15 +75,15 @@ export function JoinCard() {
     <div className="mx-auto w-full max-w-[470px] rounded-[22px] border border-line bg-white p-6 shadow-[0_18px_40px_-22px_rgba(13,34,51,.28)]">
       <h3 className="mb-3.5 text-center text-[17px] font-bold">Rejoindre Saydaliti</h3>
       <div role="tablist" className="mb-4 grid grid-cols-2 gap-1.5 rounded-2xl bg-page p-1.5">
-        {onglet("patient", "👤 Patient")}
-        {onglet("pharmacien", "🏥 Pharmacien")}
+        {onglet("patient", <span className="inline-flex items-center gap-1.5"><UserRound size={16} aria-hidden="true" /> Patient</span>)}
+        {onglet("pharmacien", <span className="inline-flex items-center gap-1.5"><Hospital size={16} aria-hidden="true" /> Pharmacien</span>)}
       </div>
       {publicCible === "patient" ? (
         patient ? (
           <>
             <p className="mb-4 text-center text-[14.5px] text-muted">Bon retour ! Cherchez un médicament ou retrouvez vos QR codes.</p>
             <a className={`${BTN.primary} ${BTN.big} w-full`} href="/app">
-              Ouvrir mon espace patient →
+              <span className="inline-flex items-center gap-1.5">Ouvrir mon espace patient <ArrowRight size={16} aria-hidden="true" /></span>
             </a>
           </>
         ) : (

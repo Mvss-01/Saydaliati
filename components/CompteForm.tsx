@@ -2,6 +2,7 @@
 
 // Compte patient : connexion ou inscription (obligatoire pour utiliser /app)
 import { useEffect, useState, type FormEvent } from "react";
+import { FlaskConical } from "lucide-react";
 import { DB } from "@/lib/db";
 import { SEED_MOT_DE_PASSE } from "@/lib/seed";
 import { BTN } from "@/components/landing/styles";
@@ -119,7 +120,7 @@ export default function CompteForm() {
             </button>
           </form>
           <div className="mt-3.5 flex items-center justify-between gap-2.5 rounded-xl bg-brand-soft px-3.5 py-3 text-[13.5px]">
-            <span>🧪 Compte de démo : <strong>patient@saydaliti.test</strong></span>
+            <span className="inline-flex items-center gap-1.5"><FlaskConical size={15} aria-hidden="true" /> Compte de démo : <strong>patient@saydaliti.test</strong></span>
             <button type="button" className={`${BTN.light} px-3! py-2!`} onClick={() => setDemo({ email: "patient@saydaliti.test", mdp: SEED_MOT_DE_PASSE })}>
               Remplir
             </button>

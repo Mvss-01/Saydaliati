@@ -1,3 +1,26 @@
+import {
+  ArrowRight,
+  Camera,
+  ChartNoAxesColumn,
+  ChevronDown,
+  Clock3,
+  FileUp,
+  Hospital,
+  Mail,
+  MapPin,
+  Moon,
+  Package,
+  Pill,
+  Play,
+  QrCode,
+  Repeat2,
+  Search,
+  Smartphone,
+  Star,
+  TicketCheck,
+  UserRound,
+  type LucideIcon,
+} from "lucide-react";
 import { ContactForm, JoinCard, NavActions, NavOmbre, Reveal } from "@/components/landing/Interactif";
 import { BTN } from "@/components/landing/styles";
 import { Logo, Phones } from "@/components/landing/Visuels";
@@ -10,19 +33,19 @@ const SUB = "mx-auto max-w-[640px] text-[16.5px] text-muted";
 const CARD = "rounded-[22px] border border-line bg-white p-6 transition hover:-translate-y-0.5 hover:shadow-[0_18px_40px_-22px_rgba(13,34,51,.28)]";
 const ICON = "mb-3.5 grid size-[46px] place-items-center rounded-[14px] bg-brand-soft text-[21px]";
 
-const CHIPS = [
-  ["🔎", "Recherche"],
-  ["🌙", "Pharmacies de garde"],
-  ["📷", "Photo de la boîte"],
-  ["🔁", "Équivalents"],
-  ["🎫", "Réservation QR"],
-  ["⭐", "Avis patients"],
+const CHIPS: [LucideIcon, string][] = [
+  [Search, "Recherche"],
+  [Moon, "Pharmacies de garde"],
+  [Camera, "Photo de la boîte"],
+  [Repeat2, "Équivalents"],
+  [QrCode, "Réservation QR"],
+  [Star, "Avis patients"],
 ];
-const SERVICES = [
-  ["🌙", "Pharmacies de garde", "Les pharmacies ouvertes cette nuit, avec horaires à jour et distance réelle."],
-  ["📦", "Stock en temps réel", "Disponible, stock limité ou rupture : mis à jour par la pharmacie elle-même."],
-  ["🔁", "Équivalents", "En rupture ? Saydaliti propose les médicaments avec la même molécule, disponibles près de vous."],
-  ["📷", "Photo de la boîte", "Prenez la boîte ou l'ordonnance en photo : l'agent IA retrouve le médicament."],
+const SERVICES: [LucideIcon, string, string][] = [
+  [Moon, "Pharmacies de garde", "Les pharmacies ouvertes cette nuit, avec horaires à jour et distance réelle."],
+  [Package, "Stock en temps réel", "Disponible, stock limité ou rupture : mis à jour par la pharmacie elle-même."],
+  [Repeat2, "Équivalents", "En rupture ? Saydaliti propose les médicaments avec la même molécule, disponibles près de vous."],
+  [Camera, "Photo de la boîte", "Prenez la boîte ou l'ordonnance en photo : l'agent IA retrouve le médicament."],
 ];
 const ETAPES = [
   ["Créez votre compte", "Nom, téléphone, wilaya. Vos réservations vous suivent sur tous vos appareils."],
@@ -30,11 +53,11 @@ const ETAPES = [
   ["Réservez", "Choisissez la pharmacie la plus proche qui l'a en stock. Elle prépare votre commande."],
   ["Retirez avec le QR", "Vous êtes prévenu quand c'est prêt. Montrez le QR code au comptoir, puis notez la pharmacie."],
 ];
-const AVANTAGES = [
-  ["📄", "Stock en 1 clic", "Importez le fichier CSV de votre logiciel de gestion, sans tout ressaisir."],
-  ["📲", "Réservations + scan QR", "Préparez, scannez au comptoir, terminé. Plus de commandes perdues au téléphone."],
-  ["📊", "Demandes manquées", "Voyez ce que cherchent les patients près de vous et que vous n'avez pas encore."],
-  ["⭐", "Profil et avis", "Horaires, services, WhatsApp, annonce du jour et avis vérifiés de vos patients."],
+const AVANTAGES: [LucideIcon, string, string][] = [
+  [FileUp, "Stock en 1 clic", "Importez le fichier CSV de votre logiciel de gestion, sans tout ressaisir."],
+  [Smartphone, "Réservations + scan QR", "Préparez, scannez au comptoir, terminé. Plus de commandes perdues au téléphone."],
+  [ChartNoAxesColumn, "Demandes manquées", "Voyez ce que cherchent les patients près de vous et que vous n'avez pas encore."],
+  [Star, "Profil et avis", "Horaires, services, WhatsApp, annonce du jour et avis vérifiés de vos patients."],
 ];
 const FAQ = [
   ["Pourquoi dois-je créer un compte ?", "Pour retrouver vos réservations et vos QR codes sur tous vos appareils, être prévenu quand votre commande est prête, et permettre à la pharmacie de vous joindre. Le compte est gratuit."],
@@ -60,8 +83,8 @@ export default function Landing() {
       {/* Bandeau */}
       <div className="bg-brand text-[13px] font-semibold text-white">
         <div className={`${WRAP} flex items-center justify-between gap-2.5 py-2`}>
-          <span className="max-sm:hidden">💊 Version de test : pharmacies et stocks fictifs, {villes} villes couvertes</span>
-          <a href="#pharmaciens" className="rounded-full bg-white/15 px-3 py-1">Vous êtes pharmacien ? →</a>
+          <span className="max-sm:hidden inline-flex items-center gap-1.5"><Pill size={16} aria-hidden="true" /> Version de test : pharmacies et stocks fictifs, {villes} villes couvertes</span>
+          <a href="#pharmaciens" className="inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1">Vous êtes pharmacien ? <ArrowRight size={14} aria-hidden="true" /></a>
         </div>
       </div>
 
@@ -92,14 +115,14 @@ export default function Landing() {
             Saydaliti vous montre en temps réel quelles pharmacies de garde l&apos;ont en stock, et le met de côté pour vous avec un QR code.
           </p>
           <div className="mb-11 flex flex-wrap justify-center gap-2.5">
-            {CHIPS.map(([ic, t], i) => (
+            {CHIPS.map(([Icon, t], i) => (
               <span
                 key={t}
                 className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-semibold ${
                   i === 0 ? "border-brand bg-brand text-white" : "border-line bg-white"
                 }`}
               >
-                <span className={`grid size-[26px] place-items-center rounded-lg ${i === 0 ? "bg-white/20" : "bg-brand-soft"}`}>{ic}</span>
+                <span className={`grid size-[26px] place-items-center rounded-lg ${i === 0 ? "bg-white/20" : "bg-brand-soft"}`}><Icon size={16} aria-hidden="true" /></span>
                 {t}
               </span>
             ))}
@@ -111,8 +134,8 @@ export default function Landing() {
                 href="#comment"
                 className="mx-auto mt-[18px] flex max-w-[470px] items-center justify-between gap-3 rounded-2xl bg-gradient-to-br from-brand to-[#0d5f4e] px-[18px] py-3.5 text-sm font-semibold text-white"
               >
-                <span>🎬 Découvrez en 4 étapes comment ça marche</span>
-                <span>→</span>
+                <span className="inline-flex items-center gap-2"><Play size={16} aria-hidden="true" /> Découvrez en 4 étapes comment ça marche</span>
+                <ArrowRight size={18} aria-hidden="true" />
               </a>
             </div>
             <Phones />
@@ -133,12 +156,12 @@ export default function Landing() {
             <p className={SUB}>Fini le tour des pharmacies la nuit : vous savez avant de sortir où se trouve votre médicament.</p>
           </div>
           <div className="reveal mb-5 grid gap-5 md:grid-cols-2">
-            {[
-              ["/compte?mode=inscription", "from-brand to-[#0d5f4e]", "👤", "Pour les patients", "Cherchez, comparez la distance, réservez et retirez avec un QR code. Gratuit."],
-              ["/pharmacien?mode=inscription", "from-navy to-navy-2", "🏥", "Pour les pharmaciens", "Publiez votre stock, recevez des réservations et voyez la demande de votre quartier."],
-            ].map(([href, grad, ic, t, d]) => (
+            {([
+              ["/compte?mode=inscription", "from-brand to-[#0d5f4e]", UserRound, "Pour les patients", "Cherchez, comparez la distance, réservez et retirez avec un QR code. Gratuit."],
+              ["/pharmacien?mode=inscription", "from-navy to-navy-2", Hospital, "Pour les pharmaciens", "Publiez votre stock, recevez des réservations et voyez la demande de votre quartier."],
+            ] as [string, string, LucideIcon, string, string][]).map(([href, grad, Icon, t, d]) => (
               <a key={href} href={href} className={`flex items-start gap-[18px] rounded-[22px] bg-gradient-to-br ${grad} p-7 text-white transition hover:-translate-y-0.5`}>
-                <span className="grid size-[54px] flex-none place-items-center rounded-2xl bg-white/15 text-2xl">{ic}</span>
+                <span className="grid size-[54px] flex-none place-items-center rounded-2xl bg-white/15"><Icon size={25} aria-hidden="true" /></span>
                 <span>
                   <span className="mb-1.5 block text-[21px] font-bold">{t}</span>
                   <span className="block text-[14.5px] opacity-85">{d}</span>
@@ -155,11 +178,11 @@ export default function Landing() {
                   La pharmacie met votre boîte de côté pendant 2 h. Au comptoir, le pharmacien scanne le code : c&apos;est remis, sans attente.
                 </p>
               </div>
-              <div className="text-center text-[92px] leading-none drop-shadow-[0_18px_20px_rgba(11,122,98,.25)]">🎫</div>
+              <div className="grid place-items-center text-brand drop-shadow-[0_18px_20px_rgba(11,122,98,.25)]"><TicketCheck size={112} strokeWidth={1.5} aria-hidden="true" /></div>
             </div>
-            {SERVICES.map(([ic, t, d]) => (
+            {SERVICES.map(([Icon, t, d]) => (
               <div key={t} className={`reveal ${CARD}`}>
-                <div className={ICON}>{ic}</div>
+                <div className={ICON}><Icon size={21} aria-hidden="true" /></div>
                 <h4 className="mb-1.5 text-[17px] font-bold">{t}</h4>
                 <p className="text-[14.5px] text-muted">{d}</p>
               </div>
@@ -205,16 +228,16 @@ export default function Landing() {
             Des patients qui arrivent en sachant que vous avez leur médicament, et des outils simples pour gérer votre officine.
           </p>
           <div className="mt-10 grid gap-[18px] text-left sm:grid-cols-2 lg:grid-cols-4">
-            {AVANTAGES.map(([ic, t, d]) => (
+            {AVANTAGES.map(([Icon, t, d]) => (
               <div key={t} className="reveal rounded-[20px] border border-white/10 bg-white/5 p-[22px]">
-                <div className="mb-3.5 grid size-11 place-items-center rounded-[13px] bg-emerald-500/15 text-xl">{ic}</div>
+                <div className="mb-3.5 grid size-11 place-items-center rounded-[13px] bg-emerald-500/15"><Icon size={20} aria-hidden="true" /></div>
                 <h4 className="mb-1.5 text-[16.5px] font-bold">{t}</h4>
                 <p className="text-sm text-[#a8bccb]">{d}</p>
               </div>
             ))}
           </div>
           <div className="mt-[38px] flex flex-wrap justify-center gap-3">
-            <a className={`${BTN.primary} ${BTN.big}`} href="/pharmacien?mode=inscription">🏥 Inscrire ma pharmacie</a>
+            <a className={`${BTN.primary} ${BTN.big} inline-flex items-center gap-2`} href="/pharmacien?mode=inscription"><Hospital size={18} aria-hidden="true" /> Inscrire ma pharmacie</a>
             <a className={`${BTN.light} ${BTN.big}`} href="/pharmacien">J&apos;ai déjà un compte</a>
           </div>
         </div>
@@ -228,7 +251,7 @@ export default function Landing() {
               <h3 className="mb-1 text-lg font-bold">Vous avez retiré un médicament avec Saydaliti ?</h3>
               <p className="text-muted">Notez la pharmacie depuis « Mes réservations » : votre avis aide les autres patients.</p>
             </div>
-            <a className={BTN.primary} href="/compte">⭐ Donner mon avis</a>
+            <a className={`${BTN.primary} inline-flex items-center gap-2`} href="/compte"><Star size={16} aria-hidden="true" /> Donner mon avis</a>
           </div>
         </div>
       </section>
@@ -245,7 +268,7 @@ export default function Landing() {
               <details key={q} className="reveal group rounded-2xl border border-line bg-white px-[22px]">
                 <summary className="flex cursor-pointer list-none justify-between gap-3 py-[18px] font-bold">
                   {q}
-                  <span className="text-xl leading-none text-brand transition group-open:rotate-180">⌄</span>
+                  <ChevronDown size={20} className="shrink-0 text-brand transition group-open:rotate-180" aria-hidden="true" />
                 </summary>
                 <p className="mb-[18px] text-muted">{r}</p>
               </details>
@@ -266,13 +289,13 @@ export default function Landing() {
             <div className="reveal grid content-start gap-3.5 rounded-[22px] bg-navy p-7 text-white">
               <h3 className="text-lg font-bold">Saydaliti صيدليتي</h3>
               <p className="text-[#a8bccb]">Projet réalisé pendant un hackathon santé. Coordonnées de démonstration.</p>
-              {[
-                ["✉️", "E-mail", "contact@saydaliti.test"],
-                ["📍", "Zone de test", `Nord de l'Algérie · ${villes} villes`],
-                ["🕒", "Pharmacies de garde", "Recherche 24h/24, 7j/7"],
-              ].map(([ic, t, v]) => (
+              {([
+                [Mail, "E-mail", "contact@saydaliti.test"],
+                [MapPin, "Zone de test", `Nord de l'Algérie · ${villes} villes`],
+                [Clock3, "Pharmacies de garde", "Recherche 24h/24, 7j/7"],
+              ] as [LucideIcon, string, string][]).map(([Icon, t, v]) => (
                 <div key={t} className="flex items-center gap-3.5 rounded-2xl bg-white/5 p-3.5">
-                  <span className="grid size-10 flex-none place-items-center rounded-xl bg-brand-2">{ic}</span>
+                  <span className="grid size-10 flex-none place-items-center rounded-xl bg-brand-2"><Icon size={18} aria-hidden="true" /></span>
                   <div>
                     <small className="block text-[#a8bccb]">{t}</small>
                     {v}

@@ -1,3 +1,5 @@
+import { Search } from "lucide-react";
+
 // Logo et maquettes de téléphones (100 % CSS, aucune image)
 
 export function Logo({ inverse = false }: { inverse?: boolean }) {
@@ -47,7 +49,7 @@ export function Phones() {
           <div className="flex items-center gap-1.5 px-3.5 pb-2 pt-2.5 text-xs font-extrabold">
             <span className="size-[18px] rounded-md bg-gradient-to-br from-[#10b981] to-[#0b6b56]" /> Saydaliti
           </div>
-          <div className="mx-3 mb-2.5 mt-1 rounded-[10px] border border-line bg-white px-2.5 py-2 text-muted">🔎 Augmentin 1 g…</div>
+          <div className="mx-3 mb-2.5 mt-1 flex items-center gap-1 rounded-[10px] border border-line bg-white px-2.5 py-2 text-muted"><Search size={12} aria-hidden="true" /> Augmentin 1 g…</div>
           <div className="mini-map relative mx-3 h-[120px] overflow-hidden rounded-[14px]">
             <Pin x="28%" y="30%" c="bg-brand-2" />
             <Pin x="62%" y="22%" c="bg-indigo-600" />
