@@ -1,6 +1,6 @@
 import {
   ArrowRight, Camera, ChartNoAxesColumn, ChevronDown, Clock3, FileUp, Hospital, Mail,
-  MapPin, Moon, Package, Pill, Play, QrCode, Repeat2, Search, Smartphone, Star,
+  MapPin, Moon, Package, PackageCheck, Pill, Play, Repeat2, Search, Smartphone, Star,
   TicketCheck, UserRound, type LucideIcon,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -20,7 +20,7 @@ const SUB = "mx-auto max-w-[640px] text-[16.5px] text-muted";
 const CARD = "rounded-[22px] border border-line bg-white p-6 transition hover:-translate-y-0.5 hover:shadow-[0_18px_40px_-22px_rgba(13,34,51,.28)]";
 const ICON = "mb-3.5 grid size-[46px] place-items-center rounded-[14px] bg-brand-soft text-[21px]";
 
-const CHIP_ICONS: LucideIcon[] = [Search, Moon, Camera, Repeat2, QrCode, Star];
+const CHIP_ICONS: LucideIcon[] = [Search, Moon, Camera, Repeat2, PackageCheck, Star];
 const SERVICE_ICONS: LucideIcon[] = [Moon, Package, Repeat2, Camera];
 const ADVANTAGE_ICONS: LucideIcon[] = [FileUp, Smartphone, ChartNoAxesColumn, Star];
 

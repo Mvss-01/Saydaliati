@@ -42,7 +42,19 @@ export default function CompteForm() {
   const [envoi, setEnvoi] = useState(false);
   const [err, setErr] = useState<Record<string, boolean>>({});
   const [demo, setDemo] = useState({ email: "", mdp: "" });
-  const [emailConfirmation, setEmailConfirmation] = useState("");
+  const [emailConfirmation, setEmailConfirmation] = useState<{ email: string; required: boolean } | null>(null);
+
+  useEffect(() => {
+    if (!emailConfirmation) return;
+    const fermerAvecEchap = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        if (emailConfirmation.required) setEmailConfirmation(null);
+        else window.location.replace(pageSuivante());
+      }
+    };
+    window.addEventListener("keydown", fermerAvecEchap);
+    return () => window.removeEventListener("keydown", fermerAvecEchap);
+  }, [emailConfirmation]);
 
   useEffect(() => {
     // Déjà connecté : directement dans l'app
@@ -78,6 +90,7 @@ export default function CompteForm() {
 
   async function inscription(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const form = e.currentTarget;
     const f = new FormData(e.currentTarget);
     const v = (k: string) => String(f.get(k) || "");
     const tel = v("s-tel").replace(/[\s.\-()]/g, "");
@@ -96,12 +109,10 @@ export default function CompteForm() {
     setEnvoi(true);
     try {
       const resultat = await DB.inscriptionPatient({ email: v("s-email"), motDePasse: v("s-mdp"), nom: v("s-nom"), tel, wilaya: v("s-wilaya") });
-      if (resultat.confirmationRequired) {
-        setEmailConfirmation(v("s-email").trim());
-        setEnvoi(false);
-        return;
-      }
-      window.location.replace(pageSuivante());
+      const email = v("s-email").trim();
+      form.reset();
+      setEmailConfirmation({ email, required: resultat.confirmationRequired });
+      setEnvoi(false);
     } catch (x) {
       setMsg((x as Error).message);
       setEnvoi(false);
@@ -174,9 +185,17 @@ export default function CompteForm() {
         </section>
       )}
       {emailConfirmation && (
-        <div className="fixed inset-0 z-[100] grid place-items-center bg-navy/55 px-4 py-6 backdrop-blur-sm">
+        <div onMouseDown={(event) => {
+          if (event.target === event.currentTarget) {
+            if (emailConfirmation.required) setEmailConfirmation(null);
+            else window.location.replace(pageSuivante());
+          }
+        }} className="fixed inset-0 z-[100] grid place-items-center bg-navy/55 px-4 py-6 backdrop-blur-sm">
           <section role="dialog" aria-modal="true" aria-labelledby="confirmation-title" aria-describedby="confirmation-description" className="relative w-full max-w-[440px] rounded-[26px] border border-line bg-white p-7 text-center shadow-2xl sm:p-8">
-            <button type="button" aria-label="Fermer" onClick={() => setEmailConfirmation("")} className="absolute right-4 top-4 grid size-9 place-items-center rounded-full text-muted transition hover:bg-page hover:text-ink">
+            <button type="button" aria-label="Fermer" onClick={() => {
+              if (emailConfirmation.required) setEmailConfirmation(null);
+              else window.location.replace(pageSuivante());
+            }} className="absolute right-4 top-4 grid size-9 place-items-center rounded-full text-muted transition hover:bg-page hover:text-ink">
               <X size={19} aria-hidden="true" />
             </button>
             <div className="mx-auto mb-4 grid size-16 place-items-center rounded-[20px] bg-brand-soft text-brand">
@@ -185,23 +204,33 @@ export default function CompteForm() {
             <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-3 py-1 text-xs font-bold text-brand">
               <CheckCircle2 size={14} aria-hidden="true" /> Inscription réussie
             </div>
-            <h2 id="confirmation-title" className="mb-2 text-[24px] font-extrabold tracking-[-0.03em]">Confirmez votre adresse e-mail</h2>
-            <p id="confirmation-description" className="mb-2 text-[14.5px] leading-relaxed text-muted">
-              Nous avons envoyé un lien de confirmation à <strong className="break-all text-ink">{emailConfirmation}</strong>.
+            <h2 id="confirmation-title" className="mb-2 text-[24px] font-extrabold tracking-[-0.03em]">
+              {emailConfirmation.required ? "Confirmez votre adresse e-mail" : "Votre compte est prêt"}
+            </h2>
+            <p id="confirmation-description" className={`text-[14.5px] leading-relaxed text-muted ${emailConfirmation.required ? "mb-2" : "mb-6"}`}>
+              {emailConfirmation.required
+                ? <>Nous avons envoyé un lien de confirmation à <strong className="break-all text-ink">{emailConfirmation.email}</strong>.</>
+                : "Votre inscription est réussie. Vous pouvez maintenant accéder à votre espace patient."}
             </p>
-            <p className="mb-6 text-[14.5px] leading-relaxed text-muted">
-              Cliquez sur ce lien pour confirmer votre adresse, puis revenez vous connecter à votre compte. Pensez à vérifier vos courriers indésirables.
-            </p>
+            {emailConfirmation.required && (
+              <p className="mb-6 text-[14.5px] leading-relaxed text-muted">
+                Cliquez sur ce lien pour confirmer votre adresse, puis revenez vous connecter à votre compte. Pensez à vérifier vos courriers indésirables.
+              </p>
+            )}
             <button
               type="button"
               className={`${BTN.primary} ${BTN.big} w-full`}
               onClick={() => {
-                setDemo({ email: emailConfirmation, mdp: "" });
-                setEmailConfirmation("");
+                if (!emailConfirmation.required) {
+                  window.location.replace(pageSuivante());
+                  return;
+                }
+                setDemo({ email: emailConfirmation.email, mdp: "" });
+                setEmailConfirmation(null);
                 changerVue("login");
               }}
             >
-              J&apos;ai compris, aller à la connexion
+              {emailConfirmation.required ? "J'ai compris, aller à la connexion" : "Accéder à mon compte"}
             </button>
           </section>
         </div>

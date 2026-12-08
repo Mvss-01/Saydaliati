@@ -8,7 +8,6 @@ const PAYS = { center: [35.6, 3.2], zoom: 6 }; // nord de l'Algérie
 
 const state = {
   med: null,
-  gardeOnly: true,
   user: null, // [lat, lng] quand la localisation est activée
   located: false,
   radius: MAX_RADIUS,
@@ -52,13 +51,12 @@ function withInfo(p, med = state.med) {
 }
 
 // Pharmacies (dans le rayon si la position est connue), rupture en bas, puis distance
-function pharmaciesWithInfo({ gardeOnly = state.gardeOnly, med = state.med, radius = state.radius } = {}) {
+function pharmaciesWithInfo({ med = state.med, radius = state.radius } = {}) {
   let list = PHARMACIES.map((p) => withInfo(p, med));
   if (state.availabilityByPharmacy) {
     list = list.filter((p) => Object.prototype.hasOwnProperty.call(state.availabilityByPharmacy, p.id));
   }
   if (state.user && !state.sansLimite) list = list.filter((p) => p.dist <= radius);
-  if (gardeOnly) list = list.filter((p) => p.garde);
   list.sort((a, b) => {
     if (med) {
       const ra = a.status === "rupture" ? 1 : 0, rb = b.status === "rupture" ? 1 : 0;
@@ -73,7 +71,7 @@ function pharmaciesWithInfo({ gardeOnly = state.gardeOnly, med = state.med, radi
 // ---------------------------------------------------------------------
 //  Carte
 // ---------------------------------------------------------------------
-const map = L.map("map", { zoomControl: false }).setView(PAYS.center, PAYS.zoom);
+const map = L.map("map", { zoomControl: false, scrollWheelZoom: false }).setView(PAYS.center, PAYS.zoom);
 L.control.zoom({ position: "topright" }).addTo(map);
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
   attribution: "&copy; OpenStreetMap",
@@ -105,7 +103,7 @@ function renderMarkers(list) {
   markersLayer.clearLayers();
   for (const p of list) {
     const cls = p.status ? STATUS[p.status].cls : "neutral";
-    const html = `<div class="pin ${cls} ${state.availabilityByPharmacy ? "availability-pin" : ""} ${p.garde ? "night-pin" : ""} ${state.selected === p.id ? "active" : ""}"><span>+</span></div>`;
+    const html = `<div class="pin ${cls} ${state.med ? "search-pin" : ""} ${state.availabilityByPharmacy ? "availability-pin" : ""} ${p.garde ? "night-pin" : ""} ${state.selected === p.id ? "active" : ""}"><span>${icon("Plus", 16)}</span></div>`;
     L.marker([p.lat, p.lng], {
       icon: L.divIcon({ className: "", html, iconSize: [34, 34], iconAnchor: [17, 34] }),
       zIndexOffset: state.selected === p.id ? 900 : 0,
@@ -115,6 +113,26 @@ function renderMarkers(list) {
       .addTo(markersLayer);
   }
 }
+
+function positionDetail() {
+  const detail = $("#detail");
+  if (!state.selected || detail.classList.contains("hidden")) return;
+  const pharmacy = PHARMACIES.find((p) => p.id === state.selected);
+  if (!pharmacy) return;
+
+  const point = map.latLngToContainerPoint([pharmacy.lat, pharmacy.lng]);
+  const size = map.getSize();
+  const margin = 12;
+  const halfWidth = detail.offsetWidth / 2;
+  const x = Math.max(halfWidth + margin, Math.min(point.x, size.x - halfWidth - margin));
+  const canShowAbove = point.y - detail.offsetHeight - 18 >= margin;
+
+  detail.style.left = `${x}px`;
+  detail.style.top = `${canShowAbove ? point.y - 18 : Math.min(point.y + 18, size.y - detail.offsetHeight - margin)}px`;
+  detail.classList.toggle("below", !canShowAbove);
+}
+
+map.on("move zoom resize", positionDetail);
 
 function fitToResults(list = pharmaciesWithInfo()) {
   const pts = (state.med && !state.availabilityByPharmacy ? list.filter((p) => p.status !== "rupture") : list).map((p) => [p.lat, p.lng]);
@@ -136,10 +154,10 @@ function renderLocStatus() {
   $(".radius-box").classList.toggle("off", !state.user);
   if (state.located) {
     el.className = "loc-status on";
-    el.innerHTML = `📍 Votre position`;
+    el.innerHTML = `${icon("MapPin", 14)} Votre position`;
   } else {
     el.className = "loc-status";
-    el.innerHTML = `📍 Position non activée · <button class="link-btn" id="loc-activate">Activer</button>`;
+    el.innerHTML = `${icon("MapPin", 14)} Position non activée · <button class="link-btn" id="loc-activate">Activer</button>`;
     $("#loc-activate").onclick = () => requestLocation();
   }
 }
@@ -161,7 +179,7 @@ function render() {
     const personne = state.user && nbDans(MAX_RADIUS) === 0; // aucune pharmacie du tout à moins de 50 km
     ul.innerHTML = personne
       ? `<li class="empty empty-far">
-          <div class="modal-icon">🗺️</div>
+          <div class="modal-icon">${icon("Map", 26)}</div>
           <strong>Aucune pharmacie partenaire à moins de ${MAX_RADIUS} km de vous.</strong><br/>
           <span class="small">Aucune pharmacie partenaire n'a encore été ajoutée dans cette zone.</span>
           <div class="modal-actions">
@@ -169,19 +187,16 @@ function render() {
           </div>
         </li>`
       : `<li class="empty">
-          Aucune pharmacie ${state.gardeOnly ? "de garde " : ""}${state.user ? `dans un rayon de ${state.radius} km` : "trouvée"}.<br/><br/>
+          Aucune pharmacie ${state.user ? `dans un rayon de ${state.radius} km` : "trouvée"}.<br/><br/>
           ${
-            state.user && state.radius < MAX_RADIUS && nbDans(MAX_RADIUS) > 0 && !state.gardeOnly
+            state.user && state.radius < MAX_RADIUS && nbDans(MAX_RADIUS) > 0
               ? `<button class="btn" id="widen">Élargir à ${MAX_RADIUS} km</button>`
-              : state.gardeOnly
-              ? `<button class="btn" id="show-all-empty">Voir aussi les pharmacies hors garde</button>`
               : state.radius < MAX_RADIUS
               ? `<button class="btn" id="widen">Élargir à ${MAX_RADIUS} km</button>`
               : ""
           }
         </li>`;
     $("#widen") && ($("#widen").onclick = () => setRadius(MAX_RADIUS));
-    $("#show-all-empty") && ($("#show-all-empty").onclick = () => setFilter("all"));
     $("#no-limit") && ($("#no-limit").onclick = () => {
       state.sansLimite = true;
       updateUserGraphics();
@@ -205,7 +220,7 @@ function render() {
         <div class="card-sub">
           ${esc(p.quartier)}${p.dist != null ? ` · ${esc(p.ville)}` : ""}
           ${p.garde ? `<span class="badge night">${ICONS.moonSm} De garde</span>` : `<span class="${etatOuverture(p).ouvert ? "open-txt" : "closed-txt"}">· ${esc(etatOuverture(p).texte)}</span>`}
-          ${resumePh(p.id).nombre ? `<span class="rating-sm">★ ${fmtNote(resumePh(p.id).moyenne)}</span>` : ""}
+          ${resumePh(p.id).nombre ? `<span class="rating-sm">${icon("Star", 12, true)} ${fmtNote(resumePh(p.id).moyenne)}</span>` : ""}
         </div>
       </li>`;
     })
@@ -227,17 +242,16 @@ function renderBanner(list) {
   const b = $("#banner");
   if (!state.med) return (b.innerHTML = "");
   // Aucune pharmacie dans la zone : ce n'est pas une rupture, la liste explique quoi faire
-  if (!pharmaciesWithInfo({ gardeOnly: false }).length) return (b.innerHTML = "");
+  if (!pharmaciesWithInfo().length) return (b.innerHTML = "");
   const med = state.med;
   const avail = list.filter((p) => p.status !== "rupture");
-  const where = state.gardeOnly ? "de garde" : "";
   const zone = state.user ? `≤ ${state.radius} km` : "toute l'Algérie";
 
   if (avail.length) {
     const nearest = avail[0];
     b.innerHTML = `
       <div class="banner ok">
-        <div class="banner-title">✅ ${avail.length} pharmacie${avail.length > 1 ? "s" : ""} ${where} ${avail.length > 1 ? "ont" : "a"} ce médicament</div>
+        <div class="banner-title">${icon("Check", 16)} ${avail.length} pharmacie${avail.length > 1 ? "s" : ""} ${avail.length > 1 ? "ont" : "a"} ce médicament</div>
         ${
           nearest.dist != null
             ? `La plus proche : <strong>${esc(nearest.name)}</strong>, à ${fmtKm(nearest.dist)} (≈ ${carMin(nearest.dist)} min en voiture).`
@@ -246,7 +260,7 @@ function renderBanner(list) {
         <div style="margin-top:8px">${
           nearest.dist != null
             ? `<button class="link-btn" id="go-nearest">Voir la plus proche →</button>`
-            : `<button class="link-btn" id="go-locate">📍 Activer ma localisation</button>`
+            : `<button class="link-btn" id="go-locate">${icon("MapPin", 14)} Activer ma localisation</button>`
         }</div>
       </div>`;
     $("#go-nearest") && ($("#go-nearest").onclick = () => selectPharmacy(nearest.id));
@@ -255,11 +269,9 @@ function renderBanner(list) {
   }
 
   const alts = equivalentsFor(med);
-  const elsewhere = state.gardeOnly ? pharmaciesWithInfo({ gardeOnly: false }).filter((p) => p.status !== "rupture") : [];
-
   b.innerHTML = `
     <div class="banner ko">
-      <div class="banner-title">⚠️ ${esc(med.name)} : rupture ${state.gardeOnly ? "dans les pharmacies de garde" : "partout"} (${zone})</div>
+      <div class="banner-title">${icon("AlertTriangle", 16)} ${esc(med.name)} : rupture partout (${zone})</div>
       ${
         alts.length
           ? `Bonne nouvelle : il existe un <strong>équivalent</strong> avec la même molécule (${esc(med.molecule)}).
@@ -280,16 +292,10 @@ function renderBanner(list) {
              <p class="small muted" style="margin:10px 0 0">Demandez toujours l'avis du pharmacien avant de changer de médicament.</p>`
           : `Aucun équivalent disponible pour l'instant.`
       }
-      ${
-        elsewhere.length
-          ? `<div style="margin-top:10px"><button class="link-btn" id="show-all">Voir ${elsewhere.length} pharmacie(s) hors garde qui l'ont</button></div>`
-          : ""
-      }
     </div>`;
   b.querySelectorAll("[data-alt]").forEach((btn) =>
     btn.addEventListener("click", () => selectMed(MEDICINES.find((m) => m.id === btn.dataset.alt)))
   );
-  $("#show-all") && ($("#show-all").onclick = () => setFilter("all"));
 }
 
 // ---------------------------------------------------------------------
@@ -331,7 +337,7 @@ function selectPharmacy(id, { fly = true } = {}) {
         <div class="detail-name">${esc(p.name)}</div>
         <div class="detail-addr">${esc(p.address)}, ${esc(p.quartier)} · ${esc(p.ville)}</div>
       </div>
-      <button class="close-btn" id="close-detail" aria-label="Fermer">✕</button>
+      <button class="close-btn" id="close-detail" aria-label="Fermer">${icon("X", 16)}</button>
     </div>
     <div class="detail-row">
       ${p.garde ? `<span class="badge night">${ICONS.moonSm} De garde · 24h/24</span>` : `<span class="badge ${etatOuverture(p).ouvert ? "ok" : "ko"}">${esc(etatOuverture(p).texte)}</span>`}
@@ -340,17 +346,17 @@ function selectPharmacy(id, { fly = true } = {}) {
         return r.nombre ? `<button class="rating-btn" id="see-avis" title="Voir les avis"><span class="stars">${etoiles(r.moyenne)}</span> ${fmtNote(r.moyenne)} <span class="muted">(${r.nombre} avis)</span></button>` : `<span class="small muted">Pas encore d'avis</span>`;
       })()}
     </div>
-    ${p.annonce?.texte ? `<div class="annonce">📢 ${esc(p.annonce.texte)}</div>` : ""}
+    ${p.annonce?.texte ? `<div class="annonce">${icon("Megaphone", 16)} ${esc(p.annonce.texte)}</div>` : ""}
     ${(p.services || []).length ? `<div class="services-row">${p.services.filter((k) => SERVICES[k]).map((k) => `<span class="service-chip">${SERVICES[k].ico} ${esc(SERVICES[k].label)}</span>`).join("")}</div>` : ""}
     ${
       p.dist != null
-        ? `<div class="eta" style="margin-bottom:14px"><span>📍 ${fmtKm(p.dist)}</span><span>🚗 ${carMin(p.dist)} min</span><span>🚶 ${walkMin(p.dist)} min</span></div>`
+        ? `<div class="eta" style="margin-bottom:14px"><span>${icon("MapPin", 14)} ${fmtKm(p.dist)}</span><span>${icon("Navigation", 14)} ${carMin(p.dist)} min</span><span>${icon("Footprints", 14)} ${walkMin(p.dist)} min</span></div>`
         : ""
     }
     ${
       st
         ? `<div class="stock-box">
-             <div><div class="stock-med">${esc(state.med.name)}</div><div class="stock-mol">${esc(state.med.molecule)} · ${esc(state.med.form)}</div>${maj ? `<div class="stock-maj">✓ ${maj}</div>` : ""}</div>
+             <div><div class="stock-med">${esc(state.med.name)}</div><div class="stock-mol">${esc(state.med.molecule)} · ${esc(state.med.form)}</div>${maj ? `<div class="stock-maj">${icon("Check", 14)} ${maj}</div>` : ""}</div>
              <span class="badge ${st.cls}">${st.label}</span>
            </div>`
         : ""
@@ -359,19 +365,20 @@ function selectPharmacy(id, { fly = true } = {}) {
       ${
         state.med
           ? resa
-            ? `<button class="btn full" id="see-qr">${resa.statut === "prete" ? "✓ Prête à retirer" : "✓ Réservé"} · voir mon QR code</button>`
+            ? `<button class="btn full" id="see-reservation">${resa.statut === "prete" ? "✓ Prête à retirer" : "✓ Réservé"} · voir la réservation</button>`
             : `<button class="btn full" id="book" ${canBook ? "" : "disabled"}>${canBook ? "Réserver" : "Indisponible ici"}</button>`
           : ""
       }
-      <a class="btn ghost" target="_blank" rel="noopener" href="${itineraire(p)}">🧭 Itinéraire</a>
-      <a class="btn ghost" href="tel:${esc(p.phone)}">📞 Appeler</a>
-      ${p.whatsapp ? `<a class="btn ghost wa" target="_blank" rel="noopener" href="https://wa.me/${esc(telInternational(p.whatsapp).replace(/\D/g, ""))}">💬 WhatsApp</a>` : ""}
+      <a class="btn ghost" target="_blank" rel="noopener" href="${itineraire(p)}">${icon("Navigation", 16)} Itinéraire</a>
+      <a class="btn ghost" href="tel:${esc(p.phone)}">${icon("Phone", 16)} Appeler</a>
+      ${p.whatsapp ? `<a class="btn ghost wa" target="_blank" rel="noopener" href="https://wa.me/${esc(telInternational(p.whatsapp).replace(/\D/g, ""))}">${icon("MessageCircle", 16)} WhatsApp</a>` : ""}
     </div>`;
   d.classList.remove("hidden");
+  positionDetail();
   $("#see-avis") && ($("#see-avis").onclick = () => openAvis(p));
   $("#close-detail").onclick = closeDetail;
   $("#book") && canBook && ($("#book").onclick = () => openReservation(p));
-  $("#see-qr") && ($("#see-qr").onclick = () => showReservationQR(resa));
+  $("#see-reservation") && ($("#see-reservation").onclick = () => showReservationDetails(resa));
 }
 
 function closeDetail() {
@@ -385,11 +392,11 @@ function closeDetail() {
 // ---------------------------------------------------------------------
 function openLocationModal() {
   openModal(`
-    <div class="modal-icon">📍</div>
+    <div class="modal-icon">${icon("MapPin", 26)}</div>
     <h2 class="modal-title">Activer votre localisation</h2>
     <p class="modal-sub">Saydaliti utilise votre position pour trouver les pharmacies <strong>dans un rayon de ${MAX_RADIUS} km</strong> autour de vous et calculer le trajet. Elle n'est ni enregistrée ni partagée.</p>
     <div class="modal-actions">
-      <button class="btn" id="loc-yes">📍 Activer ma localisation</button>
+      <button class="btn" id="loc-yes">${icon("MapPin", 16)} Activer ma localisation</button>
       <button class="btn ghost" id="loc-no">Plus tard (voir toutes les pharmacies)</button>
     </div>`);
   $("#loc-yes").onclick = () => {
@@ -411,9 +418,9 @@ function requestLocation({ silent = false } = {}) {
       updateUserGraphics();
       render();
       fitToResults();
-      const n = pharmaciesWithInfo({ gardeOnly: false, radius: MAX_RADIUS }).length;
+      const n = pharmaciesWithInfo({ radius: MAX_RADIUS }).length;
       if (!n) toast(`Aucune pharmacie partenaire à moins de ${MAX_RADIUS} km de vous pour l'instant.`, 5000);
-      else if (!silent) toast(`📍 Position activée : ${n} pharmacie${n > 1 ? "s" : ""} à moins de ${MAX_RADIUS} km.`);
+      else if (!silent) toast(`${icon("MapPin", 14)} Position activée : ${n} pharmacie${n > 1 ? "s" : ""} à moins de ${MAX_RADIUS} km.`);
     },
     (err) => {
       btn.classList.remove("loading");
@@ -445,7 +452,7 @@ $("#radius").addEventListener("input", (e) => {
 $("#radius").addEventListener("change", (e) => setRadius(+e.target.value));
 
 // ---------------------------------------------------------------------
-//  Réservation + QR code de retrait
+//  Réservation
 // ---------------------------------------------------------------------
 async function chargerMesReservations() {
   state.mesResa = state.patient ? await DB.reservationsPatient(state.patient.id) : [];
@@ -453,69 +460,49 @@ async function chargerMesReservations() {
   $("#my-resa-count").textContent = actives || "";
 }
 
-function openReservation(p) {
+const formatPrice = (amount) => `${Number(amount).toFixed(2)} DA`;
+
+async function openReservation(p) {
   const med = state.med;
+  let stockInfo;
+  try {
+    stockInfo = await DB.prixStockReservation(p.id, med.id);
+  } catch (error) {
+    toast(esc(error.message || "Impossible de vérifier le stock et le prix."), 5000);
+    return;
+  }
+  const maxQuantity = Math.min(3, stockInfo.quantite);
   openModal(`
     <h2 class="modal-title">Réserver votre médicament</h2>
-    <p class="modal-sub">La pharmacie le met de côté pendant 2 h. Vous recevez un QR code à montrer au comptoir.</p>
+    <p class="modal-sub">Vérifiez les détails, choisissez la quantité et confirmez votre réservation.</p>
     <div class="recap">
       <strong>${esc(med.name)}</strong>
       <span class="muted">${esc(med.molecule)} · ${esc(med.form)}</span>
-      <span>🏥 ${esc(p.name)} · ${esc(p.quartier)}, ${esc(p.ville)}${p.dist != null ? ` · ${fmtKm(p.dist)}` : ""}</span>
-      ${p.status === "limite" ? `<span class="badge warn" style="align-self:flex-start">Stock limité</span>` : ""}
+      <span>${icon("Building2", 14)} ${esc(p.name)} · ${esc(p.quartier)}, ${esc(p.ville)}${p.dist != null ? ` · ${fmtKm(p.dist)}` : ""}</span>
+      <span>Prix unitaire : ${formatPrice(stockInfo.prix)}</span>
     </div>
-    <form class="form" id="resa-form" novalidate>
-      <div class="field" data-f="nom">
-        <label for="f-nom">Nom complet *</label>
-        <input id="f-nom" name="nom" autocomplete="name" placeholder="Ex : Fatima Alaoui" value="${esc(state.patient?.nom || "")}" />
-        <div class="err">Entrez votre nom (au moins 3 lettres).</div>
-      </div>
-      <div class="field" data-f="tel">
-        <label for="f-tel">Téléphone *</label>
-        <input id="f-tel" name="tel" type="tel" autocomplete="tel" inputmode="tel" placeholder="0550 12 34 56" value="${esc(state.patient?.tel ? telLocal(state.patient.tel) : "")}" />
-        <div class="err">Numéro algérien invalide (ex : 0550 12 34 56).</div>
-      </div>
-      <div class="row2">
-        <div class="field">
-          <label for="f-qte">Quantité</label>
-          <select id="f-qte" name="qte">${[1, 2, 3].map((n) => `<option value="${n}">${n} boîte${n > 1 ? "s" : ""}</option>`).join("")}</select>
-        </div>
-        <div class="field">
-          <label for="f-heure">Passage prévu</label>
-          <select id="f-heure" name="heure">
-            <option value="30 min">Dans 30 min</option>
-            <option value="1 h" selected>Dans 1 h</option>
-            <option value="2 h">Dans 2 h</option>
-          </select>
-        </div>
-      </div>
-      <label class="check"><input type="checkbox" name="ordonnance" id="f-ord" /> <span>J'ai une ordonnance (à présenter en pharmacie)</span></label>
+    <form class="form" id="resa-form">
       <div class="field">
-        <label for="f-note">Note pour le pharmacien (optionnel)</label>
-        <textarea id="f-note" name="note" rows="2" maxlength="200" placeholder="Ex : pour un enfant de 6 ans"></textarea>
+        <label for="f-qte">Quantité</label>
+        <select id="f-qte" name="quantite">${Array.from({ length: maxQuantity }, (_, index) => {
+          const quantity = index + 1;
+          return `<option value="${quantity}">${quantity}</option>`;
+        }).join("")}</select>
       </div>
+      <div class="recap"><strong>Total estimé : <span id="resa-total">${formatPrice(stockInfo.prix)}</span></strong></div>
       <div class="modal-actions">
         <button type="submit" class="btn" id="resa-submit">Confirmer la réservation</button>
         <button type="button" class="btn ghost" id="resa-cancel">Annuler</button>
       </div>
     </form>`);
   $("#resa-cancel").onclick = closeModal;
-  $("#f-nom").focus();
-  ["#f-nom", "#f-tel"].forEach((s) =>
-    $(s).addEventListener("input", (e) => e.target.closest(".field").classList.remove("invalid"))
-  );
+  $("#f-qte").addEventListener("change", (event) => {
+    $("#resa-total").textContent = formatPrice(stockInfo.prix * Number(event.target.value));
+  });
 
   $("#resa-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const f = e.target;
-    const nom = f.nom.value.trim();
-    const tel = telNettoye(f.tel.value);
-    const okNom = nom.replace(/[^a-zA-ZÀ-ÿ؀-ۿ]/g, "").length >= 3;
-    const okTel = TEL_DZ.test(tel);
-    document.querySelector('[data-f="nom"]').classList.toggle("invalid", !okNom);
-    document.querySelector('[data-f="tel"]').classList.toggle("invalid", !okTel);
-    if (!okNom || !okTel) return;
-
     $("#resa-submit").disabled = true;
     $("#resa-submit").textContent = "Envoi…";
     try {
@@ -523,15 +510,10 @@ function openReservation(p) {
         pharmacieId: p.id,
         medicamentId: med.id,
         patientId: state.patient.id,
-        nom,
-        tel,
-        quantite: +f.qte.value,
-        passage: f.heure.value,
-        ordonnance: f.ordonnance.checked,
-        note: f.note.value.trim(),
+        quantite: Number($("#f-qte").value),
       });
       await chargerMesReservations();
-      showReservationQR(resa, { nouvelle: true });
+      showReservationDetails(resa, { nouvelle: true });
     } catch (err) {
       $("#resa-submit").disabled = false;
       $("#resa-submit").textContent = "Confirmer la réservation";
@@ -540,32 +522,29 @@ function openReservation(p) {
   });
 }
 
-function showReservationQR(resa, { nouvelle = false } = {}) {
+function showReservationDetails(resa, { nouvelle = false } = {}) {
   const p = PHARMACIES.find((x) => x.id === resa.pharmacieId) || { name: "Pharmacie", address: "", lat: 0, lng: 0 };
   const med = MEDICINES.find((m) => m.id === resa.medicamentId) || { name: resa.medicamentId };
   const st = RESA_STATUTS[resa.statut] || RESA_STATUTS.attente;
   const fini = resa.statut === "retiree" || resa.statut === "annulee";
   openModal(
     `
-    <h2 class="modal-title">${nouvelle ? "✅ Réservation confirmée" : "Ma réservation"}</h2>
-    <p class="modal-sub">${fini ? "Cette réservation est terminée." : `Montrez ce QR code au comptoir${resa.ordonnance ? " avec votre ordonnance" : ""}. Le pharmacien le scanne pour vous remettre le médicament.`}</p>
-    <div class="qr-box ${fini ? "done" : ""}">
-      ${qrSvg(qrContenu(resa))}
-      <div class="qr-code-txt">${esc(resa.code)}</div>
-      <span class="badge ${st.cls}">${st.label}</span>
-    </div>
+    <h2 class="modal-title">${nouvelle ? `${icon("Check", 18)} Réservation confirmée` : "Ma réservation"}</h2>
+    <p class="modal-sub">${fini ? "Cette réservation est terminée." : "La pharmacie voit cette réservation dans son espace et mettra le médicament de côté."}</p>
     <div class="recap">
+      <span>Référence : ${esc(resa.code)}</span>
       <strong>${resa.quantite} × ${esc(med.name)}</strong>
-      <span>🏥 ${esc(p.name)}, ${esc(p.address)}${p.ville ? `, ${esc(p.ville)}` : ""}</span>
-      <span>🕒 Réservé à ${heure(resa.date)} · passage prévu dans ${esc(resa.passage)} · gardé 2 h</span>
-      <span>👤 ${esc(resa.nom)} · ${esc(resa.tel)}</span>
+      <span>Prix unitaire : ${formatPrice(resa.prix)} · Total : ${formatPrice(resa.total)}</span>
+      <span>${icon("Building2", 14)} ${esc(p.name)}, ${esc(p.address)}${p.ville ? `, ${esc(p.ville)}` : ""}</span>
+      <span>${icon("Clock", 14)} Réservé le ${new Date(resa.date).toLocaleString("fr-FR")}</span>
+      <span class="badge ${st.cls}">${st.label}</span>
     </div>
     ${resa.statut === "retiree" ? blocNoter(resa) : ""}
     <div class="modal-actions">
-      ${fini ? "" : `<a class="btn" target="_blank" rel="noopener" href="${itineraire(p)}">🧭 Y aller maintenant</a>`}
+      ${fini ? "" : `<a class="btn" target="_blank" rel="noopener" href="${itineraire(p)}">${icon("Navigation", 16)} Y aller maintenant</a>`}
       <button class="btn ghost" id="resa-close">Fermer</button>
     </div>
-    <p class="note">Gardez cette page : vous retrouvez le QR code à tout moment dans « Mes réservations ».</p>`,
+    <p class="note">Vous pouvez retrouver cette réservation dans « Mes réservations ».</p>`,
     { onClose: nouvelle ? () => selectPharmacy(p.id, { fly: false }) : null }
   );
   $("#resa-close").onclick = closeModal;
@@ -577,11 +556,11 @@ function showReservationQR(resa, { nouvelle = false } = {}) {
 // ---------------------------------------------------------------------
 const dejaNote = (resa) => Object.values(state.avis).flat().some((a) => a.reservationId === resa.id);
 function blocNoter(resa) {
-  if (dejaNote(resa)) return `<p class="note">✓ Merci, vous avez noté cette pharmacie.</p>`;
+  if (dejaNote(resa)) return `<p class="note">${icon("Check", 14)} Merci, vous avez noté cette pharmacie.</p>`;
   return `<form class="rate-box" id="rate-form">
       <strong>Comment s'est passé le retrait ?</strong>
       <div class="rate-stars" role="radiogroup" aria-label="Note sur 5">
-        ${[1, 2, 3, 4, 5].map((n) => `<button type="button" class="rate-star" data-n="${n}" aria-label="${n} étoile${n > 1 ? "s" : ""}">★</button>`).join("")}
+        ${[1, 2, 3, 4, 5].map((n) => `<button type="button" class="rate-star" data-n="${n}" aria-label="${n} étoile${n > 1 ? "s" : ""}">${icon("Star", 28)}</button>`).join("")}
       </div>
       <textarea name="commentaire" rows="2" maxlength="300" placeholder="Un mot pour les autres patients (optionnel)"></textarea>
       <button class="btn" type="submit" disabled>Envoyer mon avis</button>
@@ -611,7 +590,7 @@ function brancherNoter(resa, p) {
         auteur: (state.patient?.nom || "Patient").split(" ")[0],
       });
       await chargerAvis();
-      f.outerHTML = `<p class="note">✓ Merci pour votre avis !</p>`;
+      f.outerHTML = `<p class="note">${icon("Check", 14)} Merci pour votre avis !</p>`;
       render();
     } catch (err) {
       toast(esc(err.message || "Avis non envoyé."));
@@ -648,7 +627,7 @@ async function openMesReservations() {
               const st = RESA_STATUTS[r.statut] || RESA_STATUTS.attente;
               return `<li data-id="${esc(r.id)}">
                 <div><strong>${r.quantite} × ${esc(med?.name || r.medicamentId)}</strong>
-                <div class="small muted">${esc(p?.name || "")} · ${esc(r.code)} · ${heure(r.date)}</div></div>
+                <div class="small muted">${esc(p?.name || "")} · Réf. ${esc(r.code)} · ${heure(r.date)}</div></div>
                 <span class="badge ${st.cls}">${st.label}</span>
               </li>`;
             })
@@ -658,7 +637,7 @@ async function openMesReservations() {
     <div class="modal-actions"><button class="btn ghost" id="my-close">Fermer</button></div>`);
   $("#my-close").onclick = closeModal;
   document.querySelectorAll(".my-resa li").forEach((li) =>
-    li.addEventListener("click", () => showReservationQR(state.mesResa.find((r) => r.id === li.dataset.id)))
+    li.addEventListener("click", () => showReservationDetails(state.mesResa.find((r) => r.id === li.dataset.id)))
   );
 }
 $("#my-resa").addEventListener("click", openMesReservations);
@@ -774,7 +753,12 @@ function lirePhoto(file, max = 1280) {
 }
 
 function stepHtml(kind, text) {
-  const dot = { ok: '<span class="dot">✓</span>', spin: '<span class="dot spin"></span>', bad: '<span class="dot bad">!</span>', wait: '<span class="dot wait">·</span>' }[kind];
+  const dot = {
+    ok: `<span class="dot">${icon("Check", 12)}</span>`,
+    spin: '<span class="dot spin"></span>',
+    bad: `<span class="dot bad">${icon("AlertTriangle", 12)}</span>`,
+    wait: `<span class="dot wait">${icon("Clock", 12)}</span>`,
+  }[kind];
   return `<li>${dot}<span>${text}</span></li>`;
 }
 
@@ -787,7 +771,7 @@ async function openAgent(file) {
   }
 
   openModal(`
-    <h2 class="modal-title">✦ Agent Saydaliti</h2>
+    <h2 class="modal-title">${icon("Sparkles", 18)} Agent Saydaliti</h2>
     <p class="modal-sub">Lecture de la photo et extraction des médicaments. Aucune recherche de pharmacie ne sera faite avant votre confirmation.</p>
     <img class="photo-preview" src="${photo.dataUrl}" alt="Photo envoyée" />
     <ul class="steps">${stepHtml("spin", "Lecture de la photo avec Gemini…")}</ul>`, { dismissable: false });
@@ -921,9 +905,6 @@ function ouvrirConfirmationMedicaments(medicaments, photo) {
       }
 
       state.availabilityByPharmacy = availability;
-      state.gardeOnly = false;
-      document.querySelector('.seg[data-filter="garde"]').classList.remove("active");
-      document.querySelector('.seg[data-filter="all"]').classList.add("active");
       closeModal();
       selectMed(selected[0].product, { fit: false, preserveAvailability: true });
       render();
@@ -948,17 +929,6 @@ $("#photo-input").addEventListener("change", (e) => {
 });
 
 // ---------------------------------------------------------------------
-//  Filtres
-// ---------------------------------------------------------------------
-function setFilter(f) {
-  state.gardeOnly = f === "garde";
-  document.querySelectorAll(".seg").forEach((b) => b.classList.toggle("active", b.dataset.filter === f));
-  render();
-  fitToResults();
-}
-document.querySelectorAll(".seg").forEach((b) => b.addEventListener("click", () => setFilter(b.dataset.filter)));
-
-// ---------------------------------------------------------------------
 //  Temps réel : stock, gardes, réservations mis à jour par les pharmacies
 // ---------------------------------------------------------------------
 DB.ecouter(async (type) => {
@@ -969,11 +939,11 @@ DB.ecouter(async (type) => {
   if (state.med) state.med = MEDICINES.find((m) => m.id === state.med.id) || state.med;
   render();
   if (state.selected && !$("#detail").classList.contains("hidden")) selectPharmacy(state.selected, { fly: false });
-  if (type === "stocks") toast("🔄 Une pharmacie vient de mettre à jour son stock.");
+  if (type === "stocks") toast(`${icon("RefreshCw", 14)} Une pharmacie vient de mettre à jour son stock.`);
   if (type === "reservations") {
     const changee = state.mesResa.find((r) => avant.has(r.id) && avant.get(r.id) !== r.statut);
-    if (changee?.statut === "prete") toast(`✅ Votre réservation <strong>${esc(changee.code)}</strong> est prête à retirer.`, 6000);
-    if (changee?.statut === "retiree") toast(`📦 Réservation <strong>${esc(changee.code)}</strong> remise. Bon rétablissement !`, 6000);
+    if (changee?.statut === "prete") toast(`${icon("Check", 14)} Votre réservation <strong>${esc(changee.code)}</strong> est prête à retirer.`, 6000);
+    if (changee?.statut === "retiree") toast(`${icon("Package", 14)} Réservation <strong>${esc(changee.code)}</strong> terminée.`, 6000);
     if (changee?.statut === "annulee") toast(`La pharmacie a annulé la réservation <strong>${esc(changee.code)}</strong>.`, 6000);
   }
 });
@@ -989,7 +959,6 @@ DB.ecouter(async (type) => {
     await DB.deconnexionPatient();
     location.href = "/";
   };
-  document.querySelectorAll(".seg").forEach((b) => b.classList.toggle("active", b.dataset.filter === (state.gardeOnly ? "garde" : "all")));
   try {
     await chargerDonnees();
     await chargerAvis();

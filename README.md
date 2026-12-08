@@ -19,7 +19,7 @@ NEXT_PUBLIC_PUBLISHABLE_KEY=<publishable-or-anon-key>
 GOOGLE_API_KEY=<server-side-gemini-api-key>
 ```
 
-Le client lit `public.products` et les pharmacies `public.pharmacies` dont `etat = 'active'` et dont l'emplacement est renseigné. Les colonnes `products.name`, `dci`, `forme` et `requires_ordonnance` alimentent le catalogue. La pharmacie utilise `name`, `wilaya_code`, `commune`, `address`, `localisation` (point GeoJSON), `open_hours`, `close_hours`, `open_days`, `is_de_garde` et `phone`. `open_days` est interprété comme les jours PostgreSQL `0` (dimanche) à `6` (samedi). Les inscriptions et connexions de pharmaciens passent par Supabase Auth; chaque compte doit posséder une pharmacie avec `owner_id = auth.uid()`.
+Le client lit `public.products` et les pharmacies `public.pharmacies` dont `etat = 'active'` et dont l'emplacement est renseigné. Les colonnes `products.name`, `dci`, `forme` et `requires_ordonnance` alimentent le catalogue. La pharmacie utilise `name`, `wilaya_code`, `commune`, `address`, `localisation` (point GeoJSON), `open_hours`, `close_hours`, `open_days`, `is_de_garde` et `phone`. `open_days` est interprété comme les jours PostgreSQL `0` (dimanche) à `6` (samedi). Les inscriptions et connexions patients et pharmaciens passent par Supabase Auth. Les comptes pharmaciens doivent aussi posséder une pharmacie avec `owner_id = auth.uid()`. Dans Supabase Auth, autorisez les URLs de retour vers `/compte` et `/pharmacien` pour les domaines locaux et de production.
 
 Activez RLS et créez des politiques équivalentes à celles-ci (à adapter si vous avez déjà des politiques) :
 
@@ -39,17 +39,17 @@ create policy "pharmacists can update their pharmacy" on public.pharmacies
   using (owner_id = auth.uid()) with check (owner_id = auth.uid());
 ```
 
-Si la confirmation d'adresse e-mail est activée, confirmez l'adresse puis reconnectez-vous pour finaliser la création de la pharmacie. Appliquez `supabase/migrations/20261208203000_medicine_availability.sql` dans le SQL Editor Supabase pour créer le stock partagé et la fonction RPC `search_medicament_availability(p_product_ids text[])`. Les comptes pharmaciens mettent alors à jour le stock de leur pharmacie; le catalogue IA nécessite aussi une clé Gemini côté serveur (`GOOGLE_API_KEY`, ou `GEMINI_API_KEY`). Les profils patients, réservations, avis et recherches restent en données de démonstration tant que leurs tables ne sont pas définies. Les informations sans colonne correspondante (quartier, services, WhatsApp et annonces) ne sont conservées que localement.
+Lorsque la confirmation d'adresse e-mail est activée, les inscriptions patient et pharmacien affichent une confirmation à l'écran et invitent à vérifier l'e-mail puis à se connecter. La connexion d'un patient reconstitue son profil à partir des métadonnées Supabase Auth. Appliquez `supabase/migrations/20261208203000_medicine_availability.sql` puis `supabase/migrations/20261208215000_reservations_orders.sql` dans le SQL Editor Supabase. La seconde migration configure l'accès RLS aux tables `commandes` et `commande_items`, crée la fonction `create_reservation_order` (prix pris du stock, stock réservé atomiquement) et restitue le stock lorsqu'une commande est annulée. Les réservations sont créées avec un compte patient Supabase authentifié; les comptes de démonstration locaux ne peuvent pas créer de commandes. Les comptes pharmaciens mettent à jour le stock de leur pharmacie; le catalogue IA nécessite aussi une clé Gemini côté serveur (`GOOGLE_API_KEY`, ou `GEMINI_API_KEY`). Les avis et recherches restent en données de démonstration. Les informations sans colonne correspondante (quartier, services, WhatsApp et annonces) ne sont conservées que localement.
 
-Pour les mises à jour en direct, activez Realtime pour `public.pharmacies` et `public.products`. Les médicaments inconnus importés par CSV restent locaux : leur ajout à `products` devra aussi fournir le champ obligatoire `ppa`.
+Pour les mises à jour en direct, activez Realtime pour `public.pharmacies`, `public.products` et `public.commandes`. Les médicaments inconnus importés par CSV restent locaux : leur ajout à `products` devra aussi fournir le champ obligatoire `ppa`.
 
 ## Pages
 | Route | Fichier | Rôle |
 |---|---|---|
 | `/` | `src/app/(site)/page.tsx` | Landing page (React + Tailwind) : services, étapes, espace pharmacien, FAQ, contact |
 | `/compte` | `src/app/(site)/compte/page.tsx` + `src/components/CompteForm.tsx` | Compte patient obligatoire : inscription / connexion |
-| `/app` | `src/app/(espace)/app/page.tsx` | App patient : recherche, carte, rayon, réservation + QR, avis, photo IA |
-| `/pharmacien` | `src/app/(espace)/pharmacien/page.tsx` | Espace pharmacien : inscription, stock, import CSV, scan QR, statistiques, profil |
+| `/app` | `src/app/(espace)/app/page.tsx` | App patient : recherche, carte, rayon, réservation, avis, photo IA |
+| `/pharmacien` | `src/app/(espace)/pharmacien/page.tsx` | Espace pharmacien : inscription, stock, import CSV, gestion des réservations, statistiques, profil |
 
 ## Organisation
 - Le code de l'application se trouve dans `src/`; `public/` et les fichiers de configuration restent à la racine.

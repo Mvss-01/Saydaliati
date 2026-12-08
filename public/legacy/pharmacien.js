@@ -1,6 +1,6 @@
 // =====================================================================
 //  SAYDALITI PRO — Espace pharmacien
-//  Inscription / connexion, stock (+ import CSV), réservations (+ scan QR)
+//  Inscription / connexion, stock (+ import CSV), réservations
 //  Données : db.js · Outils : commun.js
 // =====================================================================
 
@@ -167,11 +167,12 @@ $("#signup-form").addEventListener("submit", async (e) => {
       openModal(`
         <div class="modal-icon">✉️</div>
         <h2 class="modal-title">Confirmez votre adresse e-mail</h2>
-        <p class="modal-sub">Votre inscription est enregistrée. Consultez votre boîte e-mail, cliquez sur le lien de confirmation, puis revenez vous connecter pour terminer l'inscription de votre pharmacie. Pensez à vérifier vos courriers indésirables.</p>
+        <p class="modal-sub">Votre inscription est enregistrée. Nous avons envoyé un lien de confirmation à <strong>${esc(email)}</strong>. Cliquez dessus, puis revenez vous connecter pour terminer l'inscription de votre pharmacie. Pensez à vérifier vos courriers indésirables.</p>
         <div class="modal-actions">
           <button class="btn" id="confirmation-login">J'ai compris, aller à la connexion</button>
         </div>`);
       $("#confirmation-login").onclick = () => {
+          $("#l-email").value = email;
         closeModal();
         setAuthTab("login");
       };
@@ -290,7 +291,7 @@ function renderReservations() {
   const q = norm(state.resaQuery).replace(/\s/g, "");
   let list = state.resas;
   if (state.resaFilter === "todo") list = list.filter((r) => r.statut === "attente" || r.statut === "prete");
-  if (q) list = list.filter((r) => norm(r.code + r.nom + r.tel).replace(/\s/g, "").includes(q));
+  if (q) list = list.filter((r) => norm(r.code + r.medicamentId + (medById(r.medicamentId)?.name || "")).replace(/\s/g, "").includes(q));
 
   if (!list.length) {
     $("#resa-list").innerHTML = `<li class="empty">${
@@ -309,29 +310,30 @@ function renderReservations() {
       const st = RESA_STATUTS[r.statut];
       const stock = statutDe(r.medicamentId);
       const fini = r.statut === "retiree" || r.statut === "annulee";
+      const action = {
+        pending: ["confirmed", "✓ Accepter"],
+        confirmed: ["ready", "✓ Marquer prête"],
+        ready: ["completed", "📦 Confirmer le retrait"],
+      }[r.commandeStatut];
       return `
       <li class="resa ${fini ? "done" : ""}" data-id="${esc(r.id)}">
         <div class="resa-top">
-          <span class="resa-code">${esc(r.code)}</span>
+          <span class="resa-code">Réf. ${esc(r.code)}</span>
           <span class="badge ${st.cls}">${st.label}</span>
         </div>
         <div class="resa-med"><strong>${r.quantite} × ${esc(med?.name || r.medicamentId)}</strong>
           ${!fini && stock && stock !== "dispo" ? `<span class="badge ${STOCK_LABELS[stock].cls}">Stock : ${STOCK_LABELS[stock].label}</span>` : ""}
         </div>
         <div class="resa-meta">
-          <span>👤 ${esc(r.nom)}</span>
-          <a href="tel:${esc(r.tel)}">📞 ${esc(r.tel)}</a>
-          <span>🕒 Réservé à ${heure(r.date)} · passage dans ${esc(r.passage)}</span>
-          ${r.ordonnance ? `<span class="badge night">Ordonnance</span>` : ""}
-          ${r.statut === "retiree" && r.majStatut ? `<span>📦 Remis à ${heure(r.majStatut)}</span>` : ""}
+          <span>Réservé le ${new Date(r.date).toLocaleString("fr-FR")}</span>
+          <span>Prix unitaire : ${Number(r.prix).toFixed(2)} DA · Total : ${Number(r.total).toFixed(2)} DA</span>
         </div>
-        ${r.note ? `<div class="resa-note">💬 ${esc(r.note)}</div>` : ""}
         ${
           fini
             ? ""
             : `<div class="resa-actions">
-                ${r.statut === "attente" ? `<button class="btn" data-act="prete">✓ Marquer prête</button>` : `<button class="btn" data-act="scan">📷 Scanner le QR pour remettre</button>`}
-                <button class="btn ghost" data-act="annulee">Annuler</button>
+                ${action ? `<button class="btn" data-act="${action[0]}">${action[1]}</button>` : ""}
+                <button class="btn ghost" data-act="cancelled">Annuler</button>
               </div>`
         }
       </li>`;
@@ -339,25 +341,26 @@ function renderReservations() {
     .join("");
 
   document.querySelectorAll(".resa [data-act]").forEach((b) =>
-    b.addEventListener("click", () => {
-      const id = b.closest(".resa").dataset.id;
-      if (b.dataset.act === "scan") return ouvrirScanner();
-      changerStatut(id, b.dataset.act);
-    })
+    b.addEventListener("click", () => changerStatut(b.closest(".resa").dataset.id, b.dataset.act))
   );
 }
 
 async function changerStatut(id, statut) {
   const r = state.resas.find((x) => x.id === id);
-  if (statut === "annulee" && !confirm(`Annuler la réservation ${r?.code} ? Le client sera prévenu.`)) return;
-  await DB.majReservation(id, statut);
-  await recharger();
+  if (statut === "cancelled" && !confirm(`Annuler la réservation ${r?.code} ?`)) return;
   const msg = {
-    prete: `✅ <strong>${esc(r.code)}</strong> est prête. Le client est prévenu dans l'app.`,
-    retiree: `📦 <strong>${esc(r.code)}</strong> remise au client.`,
-    annulee: `Réservation <strong>${esc(r.code)}</strong> annulée.`,
+    confirmed: `Réservation ${esc(r.code)} acceptée.`,
+    ready: `✅ Réservation ${esc(r.code)} prête à retirer.`,
+    completed: `📦 Réservation ${esc(r.code)} terminée.`,
+    cancelled: `Réservation ${esc(r.code)} annulée.`,
   };
-  toast(msg[statut]);
+  try {
+    await DB.majReservation(id, statut);
+    await recharger();
+    toast(msg[statut]);
+  } catch (error) {
+    toast(esc(error.message || "Impossible de modifier la réservation."), 5000);
+  }
 }
 
 $("#resa-search").addEventListener("input", (e) => {
@@ -371,160 +374,6 @@ document.querySelectorAll("#resa-filter .seg").forEach((b) =>
     renderReservations();
   })
 );
-
-// =====================================================================
-//  SCAN DU QR CODE DE RETRAIT
-// =====================================================================
-let scanStream = null, scanRaf = null;
-function arreterCamera() {
-  cancelAnimationFrame(scanRaf);
-  scanStream?.getTracks().forEach((t) => t.stop());
-  scanStream = null;
-}
-
-async function ouvrirScanner() {
-  openModal(
-    `
-    <h2 class="modal-title">Scanner le QR de retrait</h2>
-    <p class="modal-sub">Le client montre le QR code de sa réservation. Placez-le dans le cadre.</p>
-    <div class="scan-box">
-      <video id="scan-video" playsinline muted></video>
-      <div class="scan-frame"></div>
-      <div id="scan-msg" class="scan-msg">Ouverture de la caméra…</div>
-    </div>
-    <div class="scan-alt">
-      <button class="btn ghost" id="scan-photo">🖼 Importer une photo du QR</button>
-      <form id="scan-code-form" class="scan-code">
-        <input id="scan-code" placeholder="ou tapez le code : SAY-XXXXXX" autocomplete="off" />
-        <button class="btn" type="submit">Vérifier</button>
-      </form>
-    </div>`,
-    { onClose: arreterCamera }
-  );
-  $("#scan-photo").onclick = () => $("#qr-photo-input").click();
-  $("#scan-code-form").onsubmit = async (e) => {
-    e.preventDefault();
-    const code = $("#scan-code").value.trim();
-    if (!code) return;
-    const r = await DB.reservationParCode(state.me.id, code);
-    if (!r) return toast(`Aucune réservation <strong>${esc(code.toUpperCase())}</strong> dans votre pharmacie.`, 5000);
-    arreterCamera();
-    verifierReservation(r);
-  };
-
-  const video = $("#scan-video");
-  try {
-    if (!navigator.mediaDevices?.getUserMedia) throw new Error("no-camera");
-    scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
-    if ($("#modal").classList.contains("hidden")) return arreterCamera();
-    video.srcObject = scanStream;
-    await video.play();
-    $("#scan-msg").textContent = "Recherche d'un QR code…";
-    const canvas = document.createElement("canvas");
-    const ctx = canvas.getContext("2d", { willReadFrequently: true });
-    const boucle = () => {
-      if (!scanStream) return;
-      if (video.readyState >= 2 && video.videoWidth) {
-        canvas.width = video.videoWidth;
-        canvas.height = video.videoHeight;
-        ctx.drawImage(video, 0, 0);
-        const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
-        const res = typeof jsQR !== "undefined" && jsQR(img.data, img.width, img.height, { inversionAttempts: "dontInvert" });
-        if (res?.data) {
-          arreterCamera();
-          return traiterQR(res.data);
-        }
-      }
-      scanRaf = requestAnimationFrame(boucle);
-    };
-    boucle();
-  } catch {
-    $("#scan-msg").innerHTML = "📷 Caméra indisponible ou refusée.<br>Importez une photo du QR ou tapez le code.";
-    $(".scan-box").classList.add("off");
-  }
-}
-$("#scan-btn").addEventListener("click", ouvrirScanner);
-
-$("#qr-photo-input").addEventListener("change", async (e) => {
-  const file = e.target.files[0];
-  e.target.value = "";
-  if (!file) return;
-  const img = new Image();
-  const url = URL.createObjectURL(file);
-  img.onload = () => {
-    const k = Math.min(1, 1600 / Math.max(img.width, img.height));
-    const c = document.createElement("canvas");
-    c.width = Math.round(img.width * k);
-    c.height = Math.round(img.height * k);
-    const ctx = c.getContext("2d");
-    ctx.drawImage(img, 0, 0, c.width, c.height);
-    URL.revokeObjectURL(url);
-    const data = ctx.getImageData(0, 0, c.width, c.height);
-    const res = typeof jsQR !== "undefined" && jsQR(data.data, data.width, data.height);
-    if (!res?.data) return toast("Aucun QR code lisible sur cette photo. Essayez une photo plus nette.", 5000);
-    arreterCamera();
-    traiterQR(res.data);
-  };
-  img.onerror = () => toast("Image illisible.");
-  img.src = url;
-});
-
-async function traiterQR(texte) {
-  const info = lireContenuQR(texte);
-  if (!info) {
-    return openModal(`
-      <div class="modal-icon ko-bg">✕</div>
-      <h2 class="modal-title">QR code non reconnu</h2>
-      <p class="modal-sub">Ce QR code ne vient pas de Saydaliti.</p>
-      <div class="modal-actions"><button class="btn" id="rescan">Scanner un autre QR</button></div>`);
-  }
-  const r = await DB.reservation(info.id);
-  if (!r || r.code !== info.code) {
-    return openModal(`
-      <div class="modal-icon ko-bg">✕</div>
-      <h2 class="modal-title">Réservation introuvable</h2>
-      <p class="modal-sub">Le code ${esc(info.code)} ne correspond à aucune réservation valide.</p>
-      <div class="modal-actions"><button class="btn" id="rescan">Scanner un autre QR</button></div>`);
-  }
-  verifierReservation(r);
-}
-document.addEventListener("click", (e) => e.target.id === "rescan" && ouvrirScanner());
-
-function verifierReservation(r) {
-  const med = medById(r.medicamentId);
-  if (r.pharmacieId !== state.me.id) {
-    const autre = PHARMACIES.find((p) => p.id === r.pharmacieId);
-    return openModal(`
-      <div class="modal-icon ko-bg">⚠</div>
-      <h2 class="modal-title">Autre pharmacie</h2>
-      <p class="modal-sub">La réservation <strong>${esc(r.code)}</strong> a été faite chez <strong>${esc(autre?.name || "une autre pharmacie")}</strong>${autre ? ` (${esc(autre.ville)})` : ""}, pas chez vous.</p>
-      <div class="modal-actions"><button class="btn" id="rescan">Scanner un autre QR</button><button class="btn ghost" id="v-close">Fermer</button></div>`);
-  }
-  const st = RESA_STATUTS[r.statut || "attente"];
-  const ok = r.statut === "attente" || r.statut === "prete";
-  openModal(`
-    <div class="modal-icon ${ok ? "" : "ko-bg"}">${ok ? "✓" : "⚠"}</div>
-    <h2 class="modal-title">${ok ? "Réservation valide" : r.statut === "retiree" ? "Déjà remise" : "Réservation annulée"}</h2>
-    <p class="modal-sub">${
-      ok ? "Vérifiez l'identité du client puis remettez le médicament." : r.statut === "retiree" ? `Ce médicament a déjà été remis${r.majStatut ? ` le ${new Date(r.majStatut).toLocaleDateString("fr-FR")} à ${heure(r.majStatut)}` : ""}. Ne le remettez pas une deuxième fois.` : "Cette réservation a été annulée."
-    }</p>
-    <div class="recap">
-      <div class="resa-top"><span class="resa-code">${esc(r.code)}</span><span class="badge ${st.cls}">${st.label}</span></div>
-      <strong>${r.quantite} × ${esc(med?.name || r.medicamentId)}</strong>
-      <span>👤 ${esc(r.nom)} · 📞 ${esc(r.tel)}</span>
-      ${r.ordonnance ? `<span class="badge night" style="align-self:flex-start">Ordonnance à vérifier</span>` : ""}
-      ${r.note ? `<span>💬 ${esc(r.note)}</span>` : ""}
-    </div>
-    <div class="modal-actions">
-      ${ok ? `<button class="btn big" id="v-remettre">📦 Confirmer la remise au client</button>` : ""}
-      <button class="btn ghost" id="v-close">Fermer</button>
-    </div>`);
-  $("#v-remettre") && ($("#v-remettre").onclick = async () => {
-    closeModal();
-    await changerStatut(r.id, "retiree");
-  });
-}
-document.addEventListener("click", (e) => e.target.id === "v-close" && closeModal());
 
 // =====================================================================
 //  STOCK

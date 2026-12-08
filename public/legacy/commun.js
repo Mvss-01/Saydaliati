@@ -158,26 +158,6 @@ function trouverDansCatalogue(texte, molecule = "", catalogue = MEDICINES) {
   return bestScore >= 2 ? best : null;
 }
 
-// ---------------------------------------------------------------------
-//  QR code de retrait
-//  Contenu : SAYDALITI:<id de réservation>:<code>
-// ---------------------------------------------------------------------
-const qrContenu = (resa) => `SAYDALITI:${resa.id}:${resa.code}`;
-function lireContenuQR(texte) {
-  const m = /^SAYDALITI:([0-9a-f-]{36}):(SAY-[A-Z0-9]{4,8})$/i.exec((texte || "").trim());
-  return m ? { id: m[1].toLowerCase(), code: m[2].toUpperCase() } : null;
-}
-function qrSvg(texte, taille = 220) {
-  if (typeof qrcode === "undefined") return `<div class="qr-fallback">${esc(texte)}</div>`;
-  const qr = qrcode(0, "M");
-  qr.addData(texte);
-  qr.make();
-  const n = qr.getModuleCount(), m = 2, total = n + m * 2;
-  let d = "";
-  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += `M${c + m},${r + m}h1v1h-1z`;
-  return `<svg class="qr" viewBox="0 0 ${total} ${total}" width="${taille}" height="${taille}" shape-rendering="crispEdges" role="img" aria-label="QR code de retrait"><rect width="${total}" height="${total}" fill="#fff"/><path d="${d}" fill="#0f1f1a"/></svg>`;
-}
-
 // Thème jour / nuit
 const themeState = { dark: (() => { const h = new Date().getHours(); return h >= 20 || h < 7; })() };
 function applyTheme() {

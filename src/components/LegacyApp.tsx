@@ -30,7 +30,6 @@ import {
   Package,
   Phone,
   Plus,
-  QrCode,
   RefreshCw,
   Search,
   Sparkles,
@@ -71,7 +70,6 @@ const LUCIDE_ICONS = {
   Package,
   Phone,
   Plus,
-  QrCode,
   RefreshCw,
   Search,
   Sparkles,
@@ -101,13 +99,11 @@ function iconHtml(name: IconName, size = 16, filled = false, className?: string)
 const LIBS: Record<string, string[]> = {
   app: [
     "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
-    "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js",
     "/legacy/commun.js",
     "/legacy/agent.js",
     "/legacy/app.js",
   ],
   pharmacien: [
-    "https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js",
     "/legacy/commun.js",
     "/legacy/pharmacien.js",
   ],
@@ -140,7 +136,7 @@ export default function LegacyApp({ html, ecran, bodyClass }: { html: string; ec
         if (element) element.outerHTML = iconHtml(name, size, false, className);
       };
       replaceIcon(".logo svg", "Plus", 22);
-      replaceIcon("#my-resa svg", "QrCode", 15);
+      replaceIcon("#my-resa svg", "Package", 15);
       replaceIcon(".search-ico", "Search", 20, "search-ico");
       replaceIcon("#photo-btn svg", "Camera", 20);
       replaceIcon("#locate svg", "Crosshair", 20);
@@ -148,6 +144,11 @@ export default function LegacyApp({ html, ecran, bodyClass }: { html: string; ec
       if (clearButton) clearButton.innerHTML = iconHtml("X", 14);
       const sparkle = document.querySelector(".ai-spark");
       if (sparkle) sparkle.innerHTML = iconHtml("Sparkles", 20);
+      const userPill = document.querySelector(".user-pill");
+      if (userPill) {
+        userPill.firstChild?.remove();
+        userPill.insertAdjacentHTML("afterbegin", iconHtml("UserRound", 14));
+      }
       const logoutButton = document.querySelector("#logout");
       if (logoutButton) logoutButton.innerHTML = iconHtml("LogOut", 18);
     }
@@ -159,12 +160,24 @@ export default function LegacyApp({ html, ecran, bodyClass }: { html: string; ec
 
   const pageHtml =
     ecran === "app"
-      ? html.replace(/<div class="segmented" role="tablist">[\s\S]*?<\/div>\s*(?=<span id="results-count")/, "")
-      : html;
+      ? html
+          .replace(/<div class="segmented" role="tablist">[\s\S]*?<\/div>\s*(?=<span id="results-count")/, "")
+          .replace("title=\"Mes réservations et QR codes\"", "title=\"Mes réservations\"")
+      : html
+          .replace(/<button class="btn" id="scan-btn">[\s\S]*?<\/button>/, "")
+          .replace(/<input id="qr-photo-input"[^>]*\/>/, "")
+          .replace("Code (SAY-…), nom ou téléphone", "Référence ou médicament")
+          .replace(
+            "Version de test : les données sont gardées dans ce navigateur (db.js) et apparaissent tout de suite dans l'app client.",
+            "Le stock et les réservations sont synchronisés avec Supabase."
+          );
 
   return (
     <>
-      <div className="contents" dangerouslySetInnerHTML={{ __html: pageHtml }} />
+      <div
+        className={`contents${ecran === "app" ? " patient-app" : ""}`}
+        dangerouslySetInnerHTML={{ __html: pageHtml }}
+      />
       {ecran === "pharmacien" && <PharmacyLocationMap />}
     </>
   );

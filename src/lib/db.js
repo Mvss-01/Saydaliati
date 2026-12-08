@@ -70,12 +70,43 @@ export const DB = (() => {
   let _pret = null;
   const pret = () => (_pret ||= initialiser());
 
-  const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // sans 0/O ni 1/I
-  const nouveauCode = () =>
-    "SAY-" + Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join("");
-
   function verifierErreur(error) {
     if (error) throw new Error(error.message || "Erreur lors de l'accès à Supabase.");
+  }
+
+  const STATUT_COMMANDE_RESERVATION = {
+    pending: "attente",
+    confirmed: "attente",
+    ready: "prete",
+    completed: "retiree",
+    cancelled: "annulee",
+  };
+
+  function mapperReservation(row) {
+    const item = row.commande_items?.[0];
+    if (!item) throw new Error(`La commande ${row.id} ne contient aucun médicament.`);
+    const commandeStatut = row.status || "pending";
+    return {
+      id: row.id,
+      code: String(row.id).slice(0, 8).toUpperCase(),
+      pharmacieId: row.pharmacy_id,
+      patientId: row.user_id,
+      medicamentId: item.product_id,
+      quantite: Number(item.quantity),
+      prix: Number(item.price),
+      total: Number(row.total_price),
+      statut: STATUT_COMMANDE_RESERVATION[commandeStatut] || "attente",
+      commandeStatut,
+      date: row.created_at,
+      majStatut: null,
+    };
+  }
+
+  const SELECT_RESERVATION =
+    "id, user_id, pharmacy_id, total_price, status, created_at, commande_items(id, product_id, pharmacy_id, quantity, price)";
+
+  function supabaseConfigure() {
+    return !!(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_PUBLISHABLE_KEY);
   }
 
   function patientDepuisUtilisateur(user) {
@@ -513,6 +544,10 @@ export const DB = (() => {
       if (normalizedEmail === "patient@saydaliti.test") {
         const demo = lire(K.comptesPatients, {})[normalizedEmail];
         if (demo && demo.hash === (await hash(motDePasse))) {
+          if (supabaseConfigure()) {
+            const { error } = await getSupabase().auth.signOut();
+            verifierErreur(error);
+          }
           localStorage.setItem(K.sessionPatient, demo.patientId);
           return lire(K.patients, []).find((p) => p.id === demo.patientId);
         }
@@ -533,61 +568,121 @@ export const DB = (() => {
     },
     async deconnexionPatient() {
       localStorage.removeItem(K.sessionPatient);
-      const { data, error } = await getSupabase().auth.getSession();
-      verifierErreur(error);
-      if (data.session?.user.user_metadata?.role === "patient") {
-        const { error: signOutError } = await getSupabase().auth.signOut();
-        verifierErreur(signOutError);
+      if (supabaseConfigure()) {
+        const { data, error } = await getSupabase().auth.getSession();
+        verifierErreur(error);
+        if (data.session?.user.user_metadata?.role === "patient") {
+          const { error: signOutError } = await getSupabase().auth.signOut();
+          verifierErreur(signOutError);
+        }
       }
     },
     async patientConnecte() {
       await pret();
-      const { data, error } = await getSupabase().auth.getSession();
-      verifierErreur(error);
-      if (data.session) return patientDepuisUtilisateur(data.session.user);
+      if (supabaseConfigure()) {
+        const { data, error } = await getSupabase().auth.getSession();
+        verifierErreur(error);
+        if (data.session) return patientDepuisUtilisateur(data.session.user);
+      }
       const id = localStorage.getItem(K.sessionPatient);
       return id ? lire(K.patients, []).find((p) => p.id === id) || null : null;
     },
     async reservationsPatient(patientId) {
-      await pret();
-      return lire(K.reservations, []).filter((r) => r.patientId === patientId);
+      if (!UUID_FORMAT.test(String(patientId))) return [];
+      const { data, error } = await getSupabase()
+        .from("commandes")
+        .select(SELECT_RESERVATION)
+        .eq("user_id", String(patientId))
+        .order("created_at", { ascending: false });
+      verifierErreur(error);
+      return (data || []).map(mapperReservation);
     },
 
     // ---------------- Réservations
-    async creerReservation(r) {
-      await pret();
-      const toutes = lire(K.reservations, []);
-      const resa = { ...r, id: uuid(), code: nouveauCode(), statut: "attente", date: maintenant(), majStatut: null };
-      toutes.push(resa);
-      ecrire(K.reservations, toutes);
-      return resa;
+    async prixStockReservation(pharmacieId, medicamentId) {
+      const { data, error } = await getSupabase()
+        .from("pharmacy_stock")
+        .select("stock, prix, date_peremption")
+        .eq("pharmacy_id", String(pharmacieId))
+        .eq("product_id", String(medicamentId))
+        .maybeSingle();
+      verifierErreur(error);
+      if (!data || Number(data.stock) <= 0 || (data.date_peremption && data.date_peremption < new Date().toISOString().slice(0, 10))) {
+        throw new Error("Ce médicament n'est plus disponible dans cette pharmacie.");
+      }
+      const prix = Number(data.prix);
+      if (!Number.isFinite(prix) || prix < 0) throw new Error("Le prix du médicament n'est pas valide.");
+      return { quantite: Number(data.stock), prix };
+    },
+    async creerReservation({ pharmacieId, medicamentId, patientId, quantite }) {
+      const supabase = getSupabase();
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      verifierErreur(sessionError);
+      if (!sessionData.session || sessionData.session.user.id !== String(patientId)) {
+        throw new Error("Connectez-vous avec un compte patient pour enregistrer une réservation.");
+      }
+
+      const { data: id, error } = await supabase.rpc("create_reservation_order", {
+        p_pharmacy_id: String(pharmacieId),
+        p_product_id: String(medicamentId),
+        p_quantity: Number(quantite),
+      });
+      verifierErreur(error);
+      if (!id) throw new Error("La réservation n'a pas retourné de numéro de commande.");
+
+      const { data: row, error: readError } = await supabase
+        .from("commandes")
+        .select(SELECT_RESERVATION)
+        .eq("id", id)
+        .single();
+      verifierErreur(readError);
+      return mapperReservation(row);
     },
     async reservationsParIds(ids) {
-      await pret();
-      return lire(K.reservations, []).filter((r) => ids.includes(r.id));
+      if (!ids.length) return [];
+      const { data, error } = await getSupabase().from("commandes").select(SELECT_RESERVATION).in("id", ids);
+      verifierErreur(error);
+      return (data || []).map(mapperReservation);
     },
     async reservation(id) {
-      await pret();
-      return lire(K.reservations, []).find((r) => r.id === id) || null;
-    },
-    async reservationParCode(pharmacieId, code) {
-      await pret();
-      const c = code.trim().toUpperCase();
-      return lire(K.reservations, []).find((r) => r.pharmacieId === pharmacieId && r.code === c) || null;
+      const { data, error } = await getSupabase()
+        .from("commandes")
+        .select(SELECT_RESERVATION)
+        .eq("id", String(id))
+        .maybeSingle();
+      verifierErreur(error);
+      return data ? mapperReservation(data) : null;
     },
     async reservationsPharmacie(pharmacieId) {
-      await pret();
-      return lire(K.reservations, []).filter((r) => r.pharmacieId === pharmacieId);
+      const { data, error } = await getSupabase()
+        .from("commandes")
+        .select(SELECT_RESERVATION)
+        .eq("pharmacy_id", String(pharmacieId))
+        .order("created_at", { ascending: false });
+      verifierErreur(error);
+      return (data || []).map(mapperReservation);
     },
     async majReservation(id, statut) {
-      await pret();
-      const toutes = lire(K.reservations, []);
-      const r = toutes.find((x) => x.id === id);
-      if (!r) throw new Error("Réservation introuvable");
-      r.statut = statut;
-      r.majStatut = maintenant();
-      ecrire(K.reservations, toutes);
-      return r;
+      const statutCommande = {
+        attente: "pending",
+        prete: "ready",
+        retiree: "completed",
+        annulee: "cancelled",
+        pending: "pending",
+        confirmed: "confirmed",
+        ready: "ready",
+        completed: "completed",
+        cancelled: "cancelled",
+      }[statut];
+      if (!statutCommande) throw new Error("Statut de réservation invalide.");
+      const { data, error } = await getSupabase()
+        .from("commandes")
+        .update({ status: statutCommande })
+        .eq("id", String(id))
+        .select(SELECT_RESERVATION)
+        .single();
+      verifierErreur(error);
+      return mapperReservation(data);
     },
 
     // ---------------- Avis des patients
@@ -636,6 +731,7 @@ export const DB = (() => {
         .on("postgres_changes", { event: "*", schema: "public", table: "pharmacies" }, () => cb("pharmacies"))
         .on("postgres_changes", { event: "*", schema: "public", table: "products" }, () => cb("medicaments"))
         .on("postgres_changes", { event: "*", schema: "public", table: "pharmacy_stock" }, () => cb("stocks"))
+        .on("postgres_changes", { event: "*", schema: "public", table: "commandes" }, () => cb("reservations"))
         .subscribe((status) => {
           if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") console.error(`Supabase Realtime: ${status}`);
         });

@@ -1,7 +1,7 @@
 {
   "metadata": {
     "title": "Saydaliti — Le bon médicament, dans la bonne pharmacie",
-    "description": "Saydaliti trouve la pharmacie de garde la plus proche qui a votre médicament en stock, et le réserve pour vous avec un QR code."
+    "description": "Saydaliti trouve la pharmacie de garde la plus proche qui a votre médicament en stock et vous permet de le réserver."
   },
   "landing": {
     "slogan": "Votre santé, à deux pas.",
@@ -21,20 +21,20 @@
     "hero": {
       "titleStart": "Votre médicament,",
       "titleEnd": "dans la pharmacie la plus proche",
-      "subtitle": "Saydaliti vous montre quelles pharmacies de garde ont votre médicament en stock, et le met de côté pour vous avec un QR code.",
-      "chips": ["Recherche", "Pharmacies de garde", "Photo de la boîte", "Équivalents", "Réservation QR", "Avis patients"],
+      "subtitle": "Saydaliti vous montre quelles pharmacies de garde ont votre médicament en stock et vous permet de le réserver.",
+      "chips": ["Recherche", "Pharmacies de garde", "Photo de la boîte", "Équivalents", "Réservations", "Avis patients"],
       "videoLink": "Découvrez en 4 étapes comment ça marche"
     },
     "join": {
       "title": "Rejoindre Saydaliti",
       "patient": "Patient",
       "pharmacist": "Pharmacien",
-      "welcome": "Bon retour ! Cherchez un médicament ou retrouvez vos QR codes.",
+      "welcome": "Bon retour ! Cherchez un médicament ou retrouvez vos réservations.",
       "openPatient": "Ouvrir mon espace patient",
       "patientDescription": "Trouvez et réservez votre médicament dans la pharmacie la plus proche. Compte gratuit.",
       "createPatient": "Créer mon compte patient",
       "alreadyAccount": "J'ai déjà un compte",
-      "pharmacistDescription": "Publiez votre stock, recevez des réservations et scannez les QR codes au comptoir.",
+      "pharmacistDescription": "Publiez votre stock et gérez les réservations au comptoir.",
       "joinPharmacy": "Inscrire ma pharmacie",
       "pharmacistLogin": "Connexion pharmacien"
     },
@@ -45,7 +45,7 @@
       "distance": "380 m",
       "medicine": "Augmentin 1 g – 1 boîte",
       "pickup": "À retirer avant 21:00",
-      "qrLabel": "QR code de réservation SAY-7KD2QM"
+      "total": "Total : 2 450,00 DZD"
     },
     "map": {
       "search": "Augmentin 1 g…",
@@ -68,12 +68,12 @@
       "servicesTitle": "Une plateforme pour les patients et pour les pharmacies",
       "servicesSubtitle": "Fini le tour des pharmacies la nuit : vous savez avant de sortir où trouver votre médicament.",
       "roles": [
-        { "title": "Pour les patients", "description": "Cherchez, comparez les distances, réservez et retirez avec un QR code. Gratuit." },
+        { "title": "Pour les patients", "description": "Cherchez, comparez les distances, réservez et retirez votre médicament. Gratuit." },
         { "title": "Pour les pharmaciens", "description": "Publiez votre stock, recevez des réservations et voyez la demande de votre quartier." }
       ],
       "reservationTag": "Réservation",
-      "reservationTitle": "Réservez, puis montrez votre QR code",
-      "reservationDescription": "La pharmacie met votre boîte de côté pendant 2 h. Au comptoir, le pharmacien scanne le code : c'est remis, sans attente.",
+      "reservationTitle": "Réservez et récupérez",
+      "reservationDescription": "La pharmacie reçoit votre commande et prépare votre médicament pour le retrait.",
       "services": [
         { "title": "Pharmacies de garde", "description": "Les pharmacies ouvertes cette nuit, avec horaires à jour et distance réelle." },
         { "title": "Disponibilité des médicaments", "description": "Consultez les pharmacies proches et leur disponibilité, puis réservez votre médicament." },
@@ -86,14 +86,14 @@
         { "title": "Créez votre compte", "description": "Nom, téléphone, wilaya. Vos réservations vous suivent sur tous vos appareils." },
         { "title": "Cherchez le médicament", "description": "Par son nom, sa molécule ou une photo. Activez votre position (rayon 1 à 50 km)." },
         { "title": "Réservez", "description": "Choisissez la pharmacie la plus proche qui l'a en stock. Elle prépare votre commande." },
-        { "title": "Retirez avec le QR", "description": "Vous êtes prévenu quand c'est prêt. Montrez le QR code au comptoir, puis notez la pharmacie." }
+        { "title": "Récupérez votre médicament", "description": "Consultez le statut de la réservation, récupérez votre médicament au comptoir et notez la pharmacie." }
       ],
       "pharmacistTag": "Espace pharmacien",
       "pharmacistTitle": "Pourquoi inscrire votre pharmacie ?",
       "pharmacistDescription": "Des patients qui arrivent en sachant que vous avez leur médicament, et des outils simples pour gérer votre officine.",
       "advantages": [
         { "title": "Stock en 1 clic", "description": "Importez le fichier CSV de votre logiciel de gestion, sans tout ressaisir." },
-        { "title": "Réservations + scan QR", "description": "Préparez, scannez au comptoir, terminé. Plus de commandes perdues au téléphone." },
+        { "title": "Gestion des réservations", "description": "Acceptez les commandes, préparez-les et marquez-les terminées depuis votre espace." },
         { "title": "Demandes manquées", "description": "Voyez ce que cherchent les patients près de vous et que vous n'avez pas encore." },
         { "title": "Profil et avis", "description": "Horaires, services, WhatsApp, annonce du jour et avis vérifiés de vos patients." }
       ],
@@ -105,8 +105,8 @@
       "faqTag": "Questions fréquentes",
       "faqTitle": "Les réponses aux questions les plus posées",
       "faq": [
-        { "question": "Pourquoi dois-je créer un compte ?", "answer": "Pour retrouver vos réservations et vos QR codes sur tous vos appareils, être prévenu quand votre commande est prête, et permettre à la pharmacie de vous joindre. Le compte est gratuit." },
-        { "question": "Saydaliti est-il gratuit pour les patients ?", "answer": "Oui. La recherche, la réservation et le QR code sont gratuits. Vous payez le médicament directement à la pharmacie, au prix habituel." },
+        { "question": "Pourquoi dois-je créer un compte ?", "answer": "Pour retrouver vos réservations sur tous vos appareils et savoir quand votre commande est prête. Le compte est gratuit." },
+        { "question": "Saydaliti est-il gratuit pour les patients ?", "answer": "Oui. La recherche et la réservation sont gratuites. Vous payez le médicament directement à la pharmacie, au prix habituel." },
         { "question": "Le stock affiché est-il fiable ?", "answer": "Les disponibilités sont communiquées par les pharmacies et mises à jour régulièrement. Nous vous conseillons de réserver pour confirmer la disponibilité." },
         { "question": "Et si mon médicament est en rupture partout ?", "answer": "Saydaliti propose les équivalents avec la même molécule disponibles près de vous. Demandez toujours l'avis du pharmacien ou du médecin avant de changer de médicament." },
         { "question": "Ma position est-elle enregistrée ?", "answer": "Non. Elle sert à calculer les distances sur votre appareil. Pour les statistiques des pharmacies, seule une position arrondie (environ 1 km) et anonyme est gardée avec le nom du médicament cherché." },

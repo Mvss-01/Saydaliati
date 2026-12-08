@@ -19,7 +19,15 @@ const arabic = Noto_Kufi_Arabic({
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("metadata");
-  return { title: t("title"), description: t("description") };
+  return {
+    title: t("title"),
+    description: t("description"),
+    icons: {
+      icon: [{ url: "/logo.jpg", type: "image/jpeg" }],
+      shortcut: [{ url: "/logo.jpg", type: "image/jpeg" }],
+      apple: [{ url: "/logo.jpg", type: "image/jpeg" }],
+    },
+  };
 }
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {

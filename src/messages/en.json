@@ -1,7 +1,7 @@
 {
   "metadata": {
     "title": "Saydaliti — The right medicine, at the right pharmacy",
-    "description": "Find a nearby on-duty pharmacy with your medicine in stock and reserve it with a QR code using Saydaliti."
+    "description": "Find a nearby on-duty pharmacy with your medicine in stock and reserve it using Saydaliti."
   },
   "landing": {
     "slogan": "Your health, just around the corner.",
@@ -15,20 +15,20 @@
     "hero": {
       "titleStart": "Your medicine,",
       "titleEnd": "at the nearest pharmacy",
-      "subtitle": "Saydaliti shows you which on-duty pharmacies have your medicine in stock and sets it aside for you with a QR code.",
-      "chips": ["Search", "On-duty pharmacies", "Box photo", "Alternatives", "QR reservation", "Patient reviews"],
+      "subtitle": "Saydaliti shows you which on-duty pharmacies have your medicine in stock and lets you reserve it.",
+      "chips": ["Search", "On-duty pharmacies", "Box photo", "Alternatives", "Reservations", "Patient reviews"],
       "videoLink": "See how it works in 4 steps"
     },
     "join": {
       "title": "Join Saydaliti",
       "patient": "Patient",
       "pharmacist": "Pharmacist",
-      "welcome": "Welcome back! Search for medicine or find your QR codes.",
+      "welcome": "Welcome back! Search for medicine or find your reservations.",
       "openPatient": "Open my patient account",
       "patientDescription": "Find and reserve your medicine at the nearest pharmacy. Free account.",
       "createPatient": "Create my patient account",
       "alreadyAccount": "I already have an account",
-      "pharmacistDescription": "Publish your stock, receive reservations and scan QR codes at the counter.",
+      "pharmacistDescription": "Publish your stock and manage reservations at the counter.",
       "joinPharmacy": "Register my pharmacy",
       "pharmacistLogin": "Pharmacist login"
     },
@@ -39,7 +39,7 @@
       "distance": "380 m",
       "medicine": "Augmentin 1 g – 1 box",
       "pickup": "Pick up by 9:00 PM",
-      "qrLabel": "Reservation QR code SAY-7KD2QM"
+      "total": "Total: 2,450.00 DZD"
     },
     "map": {
       "search": "Augmentin 1 g…",
@@ -62,12 +62,12 @@
       "servicesTitle": "One platform for patients and pharmacies",
       "servicesSubtitle": "No more pharmacy visits at night: know where to find your medicine before heading out.",
       "roles": [
-        { "title": "For patients", "description": "Search, compare distances, reserve and pick up with a QR code. Free." },
+        { "title": "For patients", "description": "Search, compare distances, reserve and pick up. Free." },
         { "title": "For pharmacists", "description": "Publish your stock, receive reservations and see demand in your neighbourhood." }
       ],
       "reservationTag": "Reservation",
-      "reservationTitle": "Reserve, then show your QR code",
-      "reservationDescription": "The pharmacy sets your medicine aside for 2 hours. The pharmacist scans your code at the counter—no waiting.",
+      "reservationTitle": "Reserve and pick up",
+      "reservationDescription": "The pharmacy receives your order and prepares your medicine for pickup.",
       "services": [
         { "title": "On-duty pharmacies", "description": "Pharmacies open tonight, with up-to-date hours and real distances." },
         { "title": "Medicine availability", "description": "Check nearby pharmacies and availability, then reserve your medicine." },
@@ -80,14 +80,14 @@
         { "title": "Create your account", "description": "Name, phone number and province. Your reservations follow you across devices." },
         { "title": "Search for medicine", "description": "Search by name, active ingredient or photo. Enable location (1–50 km radius)." },
         { "title": "Reserve", "description": "Choose the nearest pharmacy with stock. They will prepare your order." },
-        { "title": "Pick up with your QR", "description": "We will notify you when it is ready. Show your QR code at the counter and rate the pharmacy." }
+        { "title": "Pick up your medicine", "description": "Check your reservation status, collect your medicine at the counter and rate the pharmacy." }
       ],
       "pharmacistTag": "Pharmacist portal",
       "pharmacistTitle": "Why register your pharmacy?",
       "pharmacistDescription": "Patients arrive knowing you have their medicine, with simple tools to manage your pharmacy.",
       "advantages": [
         { "title": "Stock in one click", "description": "Import a CSV from your management software—no re-entering everything." },
-        { "title": "Reservations + QR scan", "description": "Prepare, scan at the counter, done. No more orders lost over the phone." },
+        { "title": "Manage reservations", "description": "Accept orders, prepare them and mark them complete from your dashboard." },
         { "title": "Missed requests", "description": "See what nearby patients are searching for that you do not yet have." },
         { "title": "Profile and reviews", "description": "Hours, services, WhatsApp, daily notices and verified patient reviews." }
       ],
@@ -99,8 +99,8 @@
       "faqTag": "Frequently asked questions",
       "faqTitle": "Answers to the most common questions",
       "faq": [
-        { "question": "Why do I need to create an account?", "answer": "To access your reservations and QR codes on all your devices, get notified when your order is ready, and let the pharmacy contact you. The account is free." },
-        { "question": "Is Saydaliti free for patients?", "answer": "Yes. Searching, reserving and using the QR code are free. You pay the usual price for your medicine directly at the pharmacy." },
+        { "question": "Why do I need to create an account?", "answer": "To access your reservations on all your devices and check when your order is ready. The account is free." },
+        { "question": "Is Saydaliti free for patients?", "answer": "Yes. Searching and reserving are free. You pay the usual price for your medicine directly at the pharmacy." },
         { "question": "Is the stock information reliable?", "answer": "Pharmacies provide availability and update it regularly. We recommend reserving to confirm the medicine is available." },
         { "question": "What if my medicine is out of stock everywhere?", "answer": "Saydaliti suggests nearby alternatives with the same active ingredient. Always ask a pharmacist or doctor before switching medicines." },
         { "question": "Is my location stored?", "answer": "No. It is used to calculate distances on your device. For pharmacy statistics, only an anonymous, approximate location (about 1 km) is kept with the medicine searched." },

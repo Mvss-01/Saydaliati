@@ -1,16 +1,16 @@
+import Image from "next/image";
 import type { ReactNode } from "react";
 
 export function Logo({ inverse = false }: { inverse?: boolean }) {
   return (
-    <span
-      className={`grid size-[42px] place-items-center rounded-[13px] ${
-        inverse ? "bg-white text-brand" : "bg-gradient-to-br from-[#10b981] to-[#0b6b56] text-white shadow-[0_8px_18px_-8px_rgba(11,122,98,.7)]"
-      }`}
-      aria-hidden="true"
-    >
-      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round">
-        <path d="M12 5v14M5 12h14" />
-      </svg>
+    <span className="relative block size-[42px] flex-none overflow-hidden rounded-[13px]" aria-hidden="true">
+      <Image
+        src="/logo.jpg"
+        alt=""
+        fill
+        sizes="42px"
+        className={inverse ? "bg-white object-contain p-[2px]" : "object-cover"}
+      />
     </span>
   );
 }

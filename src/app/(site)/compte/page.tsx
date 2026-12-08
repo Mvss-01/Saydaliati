@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, Bell, PackageSearch, QrCode, Star, type LucideIcon } from "lucide-react";
+import { ArrowLeft, Bell, PackageCheck, PackageSearch, Star, type LucideIcon } from "lucide-react";
 import CompteForm from "@/components/CompteForm";
 import { Logo } from "@/components/landing/Visuels";
 
@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Saydaliti — Mon compte patient" };
 
 const AVANTAGES: [LucideIcon, string][] = [
   [PackageSearch, "Le stock des pharmacies autour de vous, en temps réel"],
-  [QrCode, "Vos réservations et QR codes sur tous vos appareils"],
+  [PackageCheck, "Vos réservations sur tous vos appareils"],
   [Bell, "Prévenu dès que votre médicament est prêt"],
   [Star, "Notez les pharmacies après le retrait"],
 ];
