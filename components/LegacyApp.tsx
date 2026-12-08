@@ -5,7 +5,7 @@
 // 3) charge les scripts dans l'ordre (bibliothèques CDN puis public/legacy/*.js).
 import { useEffect } from "react";
 import { DB } from "@/lib/db";
-import { SEED_MOT_DE_PASSE, seeded } from "@/lib/seed";
+import { seeded } from "@/lib/seed";
 
 const LIBS: Record<string, string[]> = {
   app: [
@@ -40,7 +40,7 @@ export default function LegacyApp({ html, ecran, bodyClass }: { html: string; ec
     // Les scripts classiques déclarent des constantes globales : ne les charger qu'une fois par page
     if (w.__saydalitiEcran) return;
     w.__saydalitiEcran = ecran;
-    Object.assign(w, { DB, SEED_MOT_DE_PASSE, seeded });
+    Object.assign(w, { DB, seeded });
     if (bodyClass) document.body.classList.add(bodyClass);
     (async () => {
       for (const src of LIBS[ecran]) await charger(src);

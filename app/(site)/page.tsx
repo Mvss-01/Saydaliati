@@ -22,9 +22,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { ContactForm, JoinCard, NavActions, NavOmbre, Reveal } from "@/components/landing/Interactif";
+import DatabaseStats from "@/components/landing/DatabaseStats";
 import { BTN } from "@/components/landing/styles";
 import { Logo, Phones } from "@/components/landing/Visuels";
-import { SEED_MEDICAMENTS, SEED_PHARMACIES } from "@/lib/seed";
 
 const WRAP = "mx-auto w-[min(1160px,92vw)]";
 const TAG = "mb-3.5 inline-block rounded-full bg-brand-soft px-3.5 py-1.5 text-[13px] font-bold text-brand";
@@ -43,7 +43,7 @@ const CHIPS: [LucideIcon, string][] = [
 ];
 const SERVICES: [LucideIcon, string, string][] = [
   [Moon, "Pharmacies de garde", "Les pharmacies ouvertes cette nuit, avec horaires à jour et distance réelle."],
-  [Package, "Stock en temps réel", "Disponible, stock limité ou rupture : mis à jour par la pharmacie elle-même."],
+  [Package, "Disponibilité des médicaments", "Le catalogue et les pharmacies sont connectés à Supabase; la gestion de stock est encore en démonstration."],
   [Repeat2, "Équivalents", "En rupture ? Saydaliti propose les médicaments avec la même molécule, disponibles près de vous."],
   [Camera, "Photo de la boîte", "Prenez la boîte ou l'ordonnance en photo : l'agent IA retrouve le médicament."],
 ];
@@ -62,28 +62,20 @@ const AVANTAGES: [LucideIcon, string, string][] = [
 const FAQ = [
   ["Pourquoi dois-je créer un compte ?", "Pour retrouver vos réservations et vos QR codes sur tous vos appareils, être prévenu quand votre commande est prête, et permettre à la pharmacie de vous joindre. Le compte est gratuit."],
   ["Saydaliti est-il gratuit pour les patients ?", "Oui. La recherche, la réservation et le QR code sont gratuits. Vous payez le médicament directement à la pharmacie, au prix habituel."],
-  ["Le stock affiché est-il fiable ?", "Il est mis à jour par la pharmacie elle-même (à la main ou par import CSV), et l'heure de la dernière mise à jour est affichée. En cas de doute, appelez la pharmacie depuis sa fiche."],
+  ["Le stock affiché est-il fiable ?", "Le catalogue des médicaments et les pharmacies viennent de Supabase. Les disponibilités restent des données de démonstration jusqu'à l'ajout d'une table de stock."],
   ["Et si mon médicament est en rupture partout ?", "Saydaliti propose les équivalents avec la même molécule disponibles près de vous. Demandez toujours l'avis du pharmacien ou du médecin avant de changer de médicament."],
   ["Ma position est-elle enregistrée ?", "Non. Elle sert à calculer les distances sur votre appareil. Pour les statistiques des pharmacies, seule une position arrondie (environ 1 km) et anonyme est gardée avec le nom du médicament cherché."],
   ["Comment inscrire ma pharmacie ?", "Cliquez sur « Inscrire ma pharmacie », remplissez votre n° d'agrément, votre adresse et placez la pharmacie sur la carte. Vous pouvez ensuite importer votre stock en CSV."],
 ];
 
 export default function Landing() {
-  const villes = new Set(SEED_PHARMACIES.map((p) => p.ville)).size;
-  const chiffres = [
-    [SEED_PHARMACIES.length, "pharmacies partenaires (test)"],
-    [SEED_MEDICAMENTS.length, "médicaments au catalogue"],
-    [villes, "villes couvertes"],
-    ["24h/24", "recherche des gardes"],
-  ];
-
   return (
     <>
       <Reveal />
       {/* Bandeau */}
       <div className="bg-brand text-[13px] font-semibold text-white">
         <div className={`${WRAP} flex items-center justify-between gap-2.5 py-2`}>
-          <span className="max-sm:hidden inline-flex items-center gap-1.5"><Pill size={16} aria-hidden="true" /> Version de test : pharmacies et stocks fictifs, {villes} villes couvertes</span>
+          <span className="max-sm:hidden inline-flex items-center gap-1.5"><Pill size={16} aria-hidden="true" /> Pharmacies et médicaments connectés · stock et réservations en démo</span>
           <a href="#pharmaciens" className="inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1">Vous êtes pharmacien ? <ArrowRight size={14} aria-hidden="true" /></a>
         </div>
       </div>
@@ -207,14 +199,7 @@ export default function Landing() {
               </div>
             ))}
           </div>
-          <div className="reveal mt-9 grid grid-cols-2 gap-4 lg:grid-cols-4">
-            {chiffres.map(([n, t]) => (
-              <div key={String(t)} className="rounded-[18px] border border-line bg-white p-5 text-center">
-                <b className="block text-[32px] tracking-[-0.03em] text-brand">{n}</b>
-                <span className="text-sm text-muted">{t}</span>
-              </div>
-            ))}
-          </div>
+          <DatabaseStats />
         </div>
       </section>
 
@@ -291,7 +276,7 @@ export default function Landing() {
               <p className="text-[#a8bccb]">Projet réalisé pendant un hackathon santé. Coordonnées de démonstration.</p>
               {([
                 [Mail, "E-mail", "contact@saydaliti.test"],
-                [MapPin, "Zone de test", `Nord de l'Algérie · ${villes} villes`],
+                [MapPin, "Zone de test", "Algérie"],
                 [Clock3, "Pharmacies de garde", "Recherche 24h/24, 7j/7"],
               ] as [LucideIcon, string, string][]).map(([Icon, t, v]) => (
                 <div key={t} className="flex items-center gap-3.5 rounded-2xl bg-white/5 p-3.5">
@@ -332,7 +317,7 @@ export default function Landing() {
             </div>
           ))}
         </div>
-        <div className="border-t border-white/20 py-[18px] text-center text-[13px] opacity-85">© 2026 Saydaliti · Version de test, données fictives</div>
+        <div className="border-t border-white/20 py-[18px] text-center text-[13px] opacity-85">© 2026 Saydaliti · Catalogue et pharmacies Supabase · Stocks et réservations en démo</div>
       </footer>
     </>
   );

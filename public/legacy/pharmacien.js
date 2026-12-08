@@ -10,6 +10,14 @@ const STOCK_LABELS = {
   rupture: { label: "Rupture", cls: "ko" },
 };
 const SEUIL_LIMITE = 5; // quantité ≤ 5 → « limité » (import CSV)
+const WILAYAS = [
+  "Adrar", "Chlef", "Laghouat", "Oum El Bouaghi", "Batna", "Béjaïa", "Biskra", "Béchar", "Blida", "Bouira",
+  "Tamanrasset", "Tébessa", "Tlemcen", "Tiaret", "Tizi Ouzou", "Alger", "Djelfa", "Jijel", "Sétif", "Saïda",
+  "Skikda", "Sidi Bel Abbès", "Annaba", "Guelma", "Constantine", "Médéa", "Mostaganem", "M'Sila", "Mascara", "Ouargla",
+  "Oran", "El Bayadh", "Illizi", "Bordj Bou Arréridj", "Boumerdès", "El Tarf", "Tindouf", "Tissemsilt", "El Oued", "Khenchela",
+  "Souk Ahras", "Tipaza", "Mila", "Aïn Defla", "Naâma", "Aïn Témouchent", "Ghardaïa", "Relizane", "Timimoun", "Bordj Badji Mokhtar",
+  "Ouled Djellal", "Béni Abbès", "In Salah", "In Guezzam", "Touggourt", "Djanet", "El M'Ghair", "El Meniaa",
+];
 
 const state = {
   me: null, // pharmacie connectée
@@ -25,6 +33,30 @@ const state = {
 
 const medById = (id) => MEDICINES.find((m) => m.id === id);
 const fmtTel = telLocal;
+
+function ajouterChampWilaya() {
+  const fieldCommune = $("#s-ville").closest(".field");
+  fieldCommune.querySelector("label").textContent = "Commune *";
+  $("#s-quartier").closest(".field").querySelector("label").textContent = "Quartier";
+  const field = document.createElement("div");
+  field.className = "field";
+  field.dataset.f = "wilaya";
+  const label = document.createElement("label");
+  label.htmlFor = "s-wilaya";
+  label.textContent = "Wilaya *";
+  const select = document.createElement("select");
+  select.id = "s-wilaya";
+  select.innerHTML = '<option value="">Choisir une wilaya…</option>';
+  WILAYAS.forEach((wilaya, index) => select.add(new Option(`${String(index + 1).padStart(2, "0")} · ${wilaya}`, String(index + 1).padStart(2, "0"))));
+  const error = document.createElement("div");
+  error.className = "err";
+  error.textContent = "Choisissez une wilaya.";
+  field.append(label, select, error);
+  $("#s-adresse").closest(".field").before(field);
+  select.addEventListener("change", () => field.classList.remove("invalid"));
+  $("#demo-fill")?.closest("p").remove();
+}
+ajouterChampWilaya();
 
 // =====================================================================
 //  CONNEXION / INSCRIPTION
@@ -46,11 +78,6 @@ document.querySelectorAll("[data-auth]").forEach((b) => b.addEventListener("clic
 document.querySelectorAll("#auth input").forEach((i) =>
   i.addEventListener("input", () => i.closest(".field, .check")?.classList.remove("invalid"))
 );
-
-$("#demo-fill").addEventListener("click", () => {
-  $("#l-email").value = "ph-01@saydaliti.test";
-  $("#l-mdp").value = SEED_MOT_DE_PASSE;
-});
 
 $("#login-form").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -105,8 +132,8 @@ $("#signup-form").addEventListener("submit", async (e) => {
   const checks = {
     nom: v("#s-nom").length >= 3,
     autorisation: v("#s-auto").length >= 3,
+    wilaya: !!v("#s-wilaya"),
     ville: v("#s-ville").length >= 2,
-    quartier: v("#s-quartier").length >= 2,
     adresse: v("#s-adresse").length >= 4,
     tel: TEL_DZ.test(tel),
     position: !!signupPos,
@@ -133,6 +160,7 @@ $("#signup-form").addEventListener("submit", async (e) => {
       pharmacie: {
         name: v("#s-nom"),
         autorisation: v("#s-auto"),
+        wilaya_code: v("#s-wilaya"),
         ville: v("#s-ville"),
         quartier: v("#s-quartier"),
         address: v("#s-adresse"),

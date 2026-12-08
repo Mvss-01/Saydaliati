@@ -9,6 +9,39 @@ npm run dev
 ```
 Puis ouvrir http://localhost:3000.
 
+## Connexion Supabase
+
+Le catalogue et les pharmacies partagées utilisent Supabase. Configurez ces variables dans `.env.local` (ne mettez jamais une clé `service_role` dans le navigateur) :
+
+```env
+NEXT_PUBLIC_SUPABASE_URL=https://<project>.supabase.co
+NEXT_PUBLIC_PUBLISHABLE_KEY=<publishable-or-anon-key>
+```
+
+Le client lit `public.products` et les pharmacies `public.pharmacies` dont `etat = 'active'` et dont l'emplacement est renseigné. Les colonnes `products.name`, `dci`, `forme` et `requires_ordonnance` alimentent le catalogue. La pharmacie utilise `name`, `wilaya_code`, `commune`, `address`, `localisation` (point GeoJSON), `open_hours`, `close_hours`, `open_days`, `is_de_garde` et `phone`. `open_days` est interprété comme les jours PostgreSQL `0` (dimanche) à `6` (samedi). Les inscriptions et connexions de pharmaciens passent par Supabase Auth; chaque compte doit posséder une pharmacie avec `owner_id = auth.uid()`.
+
+Activez RLS et créez des politiques équivalentes à celles-ci (à adapter si vous avez déjà des politiques) :
+
+```sql
+alter table public.products enable row level security;
+create policy "products are readable" on public.products
+  for select to anon, authenticated using (true);
+
+alter table public.pharmacies enable row level security;
+create policy "active pharmacies and own profile are readable" on public.pharmacies
+  for select to anon, authenticated
+  using (etat = 'active' or owner_id = auth.uid());
+create policy "pharmacists can register their pharmacy" on public.pharmacies
+  for insert to authenticated with check (owner_id = auth.uid());
+create policy "pharmacists can update their pharmacy" on public.pharmacies
+  for update to authenticated
+  using (owner_id = auth.uid()) with check (owner_id = auth.uid());
+```
+
+Si la confirmation d'adresse e-mail est activée, confirmez l'adresse puis reconnectez-vous pour finaliser la création de la pharmacie. Les autres fonctionnalités (stocks, profils patients, réservations, avis et recherches) restent en données de démonstration tant que leurs tables et politiques RLS ne sont pas définies. Les informations sans colonne correspondante (quartier, services, WhatsApp et annonces) ne sont conservées que localement.
+
+Pour les mises à jour en direct, activez Realtime pour `public.pharmacies` et `public.products`. Les médicaments inconnus importés par CSV restent locaux : leur ajout à `products` devra aussi fournir le champ obligatoire `ppa`.
+
 ## Pages
 | Route | Fichier | Rôle |
 |---|---|---|
@@ -22,15 +55,15 @@ Puis ouvrir http://localhost:3000.
 - `app/(espace)/` : les deux écrans « app » gardent leur CSS d'origine (`legacy.css`), sans Tailwind, pour un rendu identique.
   - `components/LegacyApp.tsx` affiche leur structure (`lib/markup.ts`) puis charge leurs scripts depuis `public/legacy/` (`commun.js`, `app.js`, `pharmacien.js`, `agent.js`).
   - On y arrive toujours par un lien classique `<a href>` (chargement complet), car ces scripts déclarent des variables globales.
-- `lib/db.js` : **la seule couche de données**, à brancher sur Supabase (voir le haut du fichier : tables, règles RLS, format des objets). Aujourd'hui elle utilise le `localStorage` du navigateur.
-- `lib/seed.js` : données de test (167 médicaments, 38 pharmacies dans 19 villes d'Algérie, avis, recherches).
+- `lib/db.js` : **la seule couche de données**. Le catalogue et les pharmacies utilisent Supabase; les fonctions sans table fournie utilisent `localStorage`.
+- `lib/seed.js` : données de démonstration pour les fonctions qui ne sont pas encore reliées à une table.
 - `public/legacy/agent.js` : **à compléter** avec votre agent IA qui reconnaît un médicament sur une photo (`AGENT_BRANCHE = true`).
 
 > ⚠️ Ne mettez jamais de clé d'API dans le code du navigateur. Avec Supabase, seule la clé publique `anon` va dans le navigateur, et les règles RLS protègent les données.
 
 ## Comptes de test
 - Patient : `patient@saydaliti.test` / `Demo1234!`
-- Pharmacies : `ph-01@saydaliti.test` à `ph-38@saydaliti.test` / `Demo1234!`
+- Pharmacien : créez un compte depuis `/pharmacien` (Supabase Auth).
 
 ## Suite possible
 Réécrire `/app` et `/pharmacien` en composants React + Tailwind, écran par écran (aujourd'hui : HTML + scripts d'origine dans Next.js).
